@@ -1,5 +1,311 @@
 ---
-title: "informe"
-format: html
-editor: visual
+title: "Informe"
+lang: es
+format:
+  html:
+    toc: true
+    embed-resources: true
+  pdf:
+    toc: true
+execute:
+  echo: false
+  warning: false
+  message: false
 ---
+```{r}
+#| label: setup
+# Rutas relativas a la raiz del proyecto (here). Solo se usan los scripts 01 y 02 del repositorio.
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(ggplot2)
+  library(patchwork)
+  library(knitr)
+})
+source(here::here("R", "01-descarga.R"))
+source(here::here("R", "02-limpieza.R"))
+
+# Fin del entrenamiento: julio de 2023 (primer origen de la validacion).
+# Si ya lo define otro script del proyecto, se respeta ese valor.
+if (!exists("FIN_ENTRENAMIENTO")) FIN_ENTRENAMIENTO <- tsibble::yearmonth("2023 Jul")
+
+# Numeros con coma decimal para el texto
+fm <- function(x, d = 2) format(round(x, d), nsmall = d, decimal.mark = ",")
+
+serie         <- cargar_serie()
+entrenamiento <- tramo_entrenamiento(serie, FIN_ENTRENAMIENTO)
+n_ent         <- nrow(entrenamiento) 
+```
+
+```{r}
+#| label: funciones
+"paso 1"
+resumen_anual <- function(entrenamiento) {
+  entrenamiento |>
+    as.data.frame() |>
+    transmute(anio = as.integer(format(as.Date(mes), "%Y")), y) |>
+    group_by(anio) |>
+    summarise(n = n(), media = mean(y), desv = sd(y), cv = desv / media,
+              .groups = "drop") |>
+    filter(n == 12)
+}
+
+graficar_variabilidad_nivel <- function(entrenamiento) {
+  datos <- entrenamiento |> as.data.frame() |>
+    transmute(mes = as.Date(mes), y)
+  ra <- resumen_anual(entrenamiento)
+  
+  # pendiente de log(desv) sobre log(media): si b ~ 0 la variabilidad no depende
+  # del nivel; si b ~ 1 es proporcional al nivel (serie multiplicativa).
+  ajuste <- lm(log(desv) ~ log(media), data = ra)
+  b  <- unname(coef(ajuste)[2])
+  ic <- unname(confint(ajuste)[2, ])
+  
+  p_serie <- ggplot(datos, aes(mes, y)) +
+    geom_line(colour = "#1b6ca8") +
+    geom_point(data = ra |> mutate(mes = as.Date(sprintf("%d-07-01", anio))),
+               aes(mes, media), colour = "#d95f02", size = 2) +
+    labs(title = "Serie del tramo de entrenamiento",
+         subtitle = "Puntos naranja: media de cada anio completo",
+         x = "Mes", y = "Miles de viajes") +
+    theme_minimal(base_size = 10)
+  
+  p_nivel <- ggplot(ra, aes(media, desv)) +
+    geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "grey55", linewidth = 0.6) +
+    geom_point(colour = "#1b6ca8", size = 2) +
+    geom_text(aes(label = anio), vjust = -0.9, size = 3) +
+    labs(title = "Desviacion estandar vs. nivel",
+         subtitle = sprintf("Correlacion = %.2f", cor(ra$media, ra$desv)),
+         x = "Media anual", y = "Desviacion estandar anual") +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.12))) +
+    theme_minimal(base_size = 10)
+  
+  p_log <- ggplot(ra, aes(log(media), log(desv))) +
+    geom_smooth(method = "lm", formula = y ~ x, se = TRUE, colour = "#d95f02",
+                fill = "#fdd0a2", linewidth = 0.6) +
+    geom_point(colour = "#1b6ca8", size = 2) +
+    geom_text(aes(label = anio), vjust = -0.9, size = 3) +
+    labs(title = "Escala logaritmica",
+         subtitle = sprintf("Pendiente b = %.2f (IC 95 %%: %.2f a %.2f)", b, ic[1], ic[2]),
+         x = "log(media anual)", y = "log(desv. estandar anual)") +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.12))) +
+    theme_minimal(base_size = 10)
+  
+  fig <- p_serie / (p_nivel | p_log) + plot_layout(heights = c(1, 1.1))
+  list(figura = fig, resumen = ra,
+       pendiente = b, ic_pendiente = ic,
+       correlacion = cor(ra$media, ra$desv))
+}
+
+
+#paso 2
+G_lambda <- function(lambda, y, Xd) {
+  z <- if (abs(lambda) < 1e-8) log(y) else (y^lambda - 1) / lambda
+  rss <- sum(stats::lm.fit(Xd, z)$residuals^2)
+  n <- length(y)
+  -(n / 2) * log(rss / n) + (lambda - 1) * sum(log(y))
+}
+
+matriz_diseno <- function(entrenamiento, regresores = c("tendencia_mes", "tendencia", "media")) {
+  regresores <- match.arg(regresores)
+  n <- nrow(entrenamiento)
+  t <- seq_len(n)
+  mes <- factor(format(as.Date(entrenamiento$mes), "%m"))
+  switch(regresores,
+         tendencia_mes = stats::model.matrix(~ t + mes),
+         tendencia     = stats::model.matrix(~ t),
+         media         = matrix(1, n, 1))
+}
+
+perfil_boxcox <- function(entrenamiento, regresores = "tendencia_mes",
+                          rejilla = seq(-2, 2, by = 0.005), nivel = 0.95) {
+  if (any(entrenamiento$y <= 0)) stop("Box-Cox exige y > 0.")
+  X <- matriz_diseno(entrenamiento, regresores)
+  y <- entrenamiento$y
+  
+  opt <- stats::optimize(function(l) G_lambda(l, y, Xd = X), c(min(rejilla), max(rejilla)),
+                         maximum = TRUE)
+  lam_hat <- opt$maximum
+  G_max   <- opt$objective
+  
+  corte <- G_max - stats::qchisq(nivel, df = 1) / 2     # razon de verosimilitud
+  perfil <- tibble::tibble(lambda = rejilla,
+                           G = vapply(rejilla, G_lambda, numeric(1), y = y, Xd = X))
+  dentro <- perfil$lambda[perfil$G >= corte]
+  if (min(dentro) <= min(rejilla) || max(dentro) >= max(rejilla)) {
+    warning("El IC toca el borde de la rejilla: ampliela.")
+  }
+  list(lambda = lam_hat, G_max = G_max, corte = corte,
+       ic = c(inf = min(dentro), sup = max(dentro)),
+       perfil = perfil, regresores = regresores, n = length(y))
+}
+
+graficar_perfil_boxcox <- function(pb, lambda_guerrero = NULL) {
+  p <- ggplot(pb$perfil, aes(lambda, G)) +
+    annotate("rect", xmin = pb$ic["inf"], xmax = pb$ic["sup"],
+             ymin = -Inf, ymax = Inf, fill = "#9ecae1", alpha = 0.35) +
+    geom_line(colour = "#1b6ca8", linewidth = 0.8) +
+    geom_hline(yintercept = pb$corte, linetype = "dashed", colour = "grey40") +
+    geom_vline(xintercept = pb$lambda, colour = "#d95f02") +
+    geom_vline(xintercept = c(0, 1), linetype = "dotted", colour = "grey55") +
+    annotate("text", x = pb$lambda, y = pb$G_max, vjust = -0.8, colour = "#d95f02",
+             label = sprintf("lambda* = %.3f", pb$lambda), size = 3.4) +
+    coord_cartesian(xlim = c(-1, 1.5),
+                    ylim = c(pb$G_max - 12, pb$G_max + 1.5)) +
+    labs(title = "Perfil G(lambda) de Box-Cox, tramo de entrenamiento",
+         subtitle = sprintf("IC 95 %% = [%.3f, %.3f]; linea punteada horizontal: G* - 1,92",
+                            pb$ic["inf"], pb$ic["sup"]),
+         x = expression(lambda), y = expression(G(lambda)),
+         caption = "Lineas verticales punteadas: lambda = 0 (logaritmo) y lambda = 1 (sin transformar).") +
+    theme_minimal(base_size = 10)
+  if (!is.null(lambda_guerrero)) {
+    p <- p + geom_vline(xintercept = lambda_guerrero, colour = "#756bb1", linetype = "dashed") +
+      annotate("text", x = lambda_guerrero, y = pb$G_max - 11, hjust = -0.1,
+               colour = "#756bb1", size = 3.2,
+               label = sprintf("Guerrero = %.3f", lambda_guerrero))
+  }
+  p
+}
+```
+
+Todas las decisiones de esta sección usan **solo el tramo de entrenamiento**
+(`r format(min(as.Date(entrenamiento$mes)), "%m/%Y")` a
+`r format(max(as.Date(entrenamiento$mes)), "%m/%Y")`, $n = `r n_ent`$ meses),
+que es lo único que se conoce en el primer origen de la validación. Los meses
+posteriores no intervienen.
+
+## Paso 1. Gráfico de la serie y de su variabilidad frente al nivel
+
+**Qué se busca.** Saber si la dispersión de la serie crece cuando crece su nivel.
+Si la variabilidad es proporcional al nivel, la serie es multiplicativa y hay que
+transformarla antes de modelar con un SARIMA.
+
+**Cómo se hace.**
+
+1. Se grafica la serie del entrenamiento.
+2. Se calcula la media (nivel) y la desviación estándar (variabilidad) de cada
+   año calendario completo. El año incompleto del final se excluye porque su
+   desviación no es comparable con la de un ciclo estacional entero.
+3. Se grafica la desviación estándar contra la media.
+4. Se pasa a escala logarítmica y se ajusta
+   $\log(s_a) = a + b\,\log(\bar y_a)$. Si $b \approx 0$ la variabilidad no depende
+   del nivel; si $b \approx 1$ es proporcional al nivel.
+
+```{r}
+#| label: paso1
+v  <- graficar_variabilidad_nivel(entrenamiento)
+ra <- v$resumen
+```
+
+```{r}
+#| label: fig-variabilidad
+#| fig-cap: "Serie del entrenamiento y relación entre la desviación estándar anual y el nivel (media anual)."
+#| fig-width: 8
+#| fig-height: 7
+v$figura
+```
+
+```{r}
+#| label: tbl-anual
+#| tbl-cap: "Nivel y variabilidad por año calendario completo."
+ra |>
+  transmute(Año = anio, Meses = n, Media = media, `Desv. estándar` = desv,
+            `Desv. / media` = cv) |>
+  kable(digits = c(0, 0, 2, 2, 3), format.args = list(decimal.mark = ","))
+```
+
+**Lectura.** La media anual pasa de `r fm(ra$media[1], 1)` a
+`r fm(ra$media[nrow(ra)], 1)` (miles de viajes) y la desviación estándar de
+`r fm(ra$desv[1], 1)` a `r fm(ra$desv[nrow(ra)], 1)`: la dispersión crece junto con
+el nivel (correlación de `r fm(v$correlacion)`). En escala logarítmica la
+pendiente es $b = `r fm(v$pendiente)`$ con IC del 95 % de
+`r fm(v$ic_pendiente[1])` a `r fm(v$ic_pendiente[2])`.
+`r if (v$ic_pendiente[1] <= 1 && v$ic_pendiente[2] >= 1) "El intervalo contiene el 1" else "El intervalo no contiene el 1"`
+y excluye el 0, así que la variabilidad es aproximadamente proporcional al nivel.
+El cociente desviación/media se mantiene entre `r fm(min(ra$cv), 3)` y
+`r fm(max(ra$cv), 3)`, es decir, casi constante. Esto es lo que se espera de una
+serie multiplicativa y justifica transformar.
+
+## Paso 2. $\lambda$ de Box-Cox con el perfil $G(\lambda)$
+
+**Qué se busca.** Un $\lambda$ tal que la serie transformada
+$$
+z_t(\lambda) = \begin{cases} \dfrac{y_t^{\lambda}-1}{\lambda}, & \lambda \neq 0,\\[2mm] \log y_t, & \lambda = 0, \end{cases}
+$$
+tenga varianza estable. $\lambda = 1$ equivale a no transformar y $\lambda = 0$ al
+logaritmo.
+
+**Cómo se hace.**
+
+1. Para cada $\lambda$ se transforma la serie y se la regresa sobre tendencia
+   lineal y efectos mensuales. Se guarda la suma de cuadrados residual
+   $\mathrm{RSS}(\lambda)$.
+2. Se calcula la log-verosimilitud perfilada
+   $$
+   G(\lambda) = -\frac{n}{2}\log\!\left(\frac{\mathrm{RSS}(\lambda)}{n}\right) + (\lambda-1)\sum_{t=1}^{n}\log y_t .
+   $$
+   El último término es el jacobiano de la transformación; sin él, los valores de
+   $G$ para distintos $\lambda$ no serían comparables.
+3. $\lambda^{*}$ es el valor que maximiza $G$.
+4. El IC del 95 % es el conjunto de $\lambda$ que no se rechazan con la razón de
+   verosimilitud:
+   $$
+   \{\lambda : G(\lambda) \ge G(\lambda^{*}) - \tfrac{1}{2}\chi^2_{1;\,0{,}95}\}, \qquad \tfrac{1}{2}\chi^2_{1;\,0{,}95} = 1{,}92 .
+   $$
+
+```{r}
+#| label: paso2
+pb       <- perfil_boxcox(entrenamiento, "tendencia_mes")
+pb_tend  <- perfil_boxcox(entrenamiento, "tendencia")
+pb_media <- perfil_boxcox(entrenamiento, "media")
+guerrero <- forecast::BoxCox.lambda(stats::ts(entrenamiento$y, frequency = 12),
+                                    method = "guerrero")
+cero_dentro <- pb$ic["inf"] <= 0 && pb$ic["sup"] >= 0
+uno_dentro  <- pb$ic["inf"] <= 1 && pb$ic["sup"] >= 1
+```
+
+```{r}
+#| label: fig-perfil
+#| fig-cap: "Perfil $G(\\lambda)$ del entrenamiento. La banda azul es el IC del 95 %; la línea punteada horizontal es $G(\\lambda^{*}) - 1{,}92$."
+#| fig-width: 8
+#| fig-height: 4.5
+graficar_perfil_boxcox(pb, guerrero)
+```
+
+```{r}
+#| label: tbl-lambda
+#| tbl-cap: "Estimación de $\\lambda$ según la regresión usada en el perfil. Guerrero no entrega un intervalo."
+tibble::tibble(
+  Método = c("Perfil G: tendencia + meses (base)", "Perfil G: solo tendencia",
+             "Perfil G: solo media", "Guerrero"),
+  `$\\hat\\lambda$` = c(pb$lambda, pb_tend$lambda, pb_media$lambda, guerrero),
+  `IC 95 % inferior` = c(pb$ic["inf"], pb_tend$ic["inf"], pb_media$ic["inf"], NA),
+  `IC 95 % superior` = c(pb$ic["sup"], pb_tend$ic["sup"], pb_media$ic["sup"], NA)
+) |>
+  kable(digits = 3, format.args = list(decimal.mark = ","))
+```
+
+**Lectura.** Con tendencia y efectos mensuales,
+$\hat\lambda = `r fm(pb$lambda, 3)`$ y el IC del 95 % es
+[`r fm(pb$ic["inf"], 3)`; `r fm(pb$ic["sup"], 3)`].
+`r if (cero_dentro) "El 0 está dentro del intervalo" else "El 0 queda fuera del intervalo"`
+y `r if (uno_dentro) "el 1 también" else "el 1 queda fuera"`:
+`r if (!uno_dentro) "se rechaza no transformar" else "no se puede rechazar no transformar"`.
+`r if (cero_dentro) "El logaritmo ($\\lambda = 0$) es compatible con los datos y es la transformación que se adopta, porque además es interpretable (efectos proporcionales)." else "Se adopta el valor estimado."`
+El resultado es casi idéntico si el perfil se calcula solo con tendencia
+($\hat\lambda = `r fm(pb_tend$lambda, 3)`$), así que no depende de la regresión
+elegida.
+
+El método de Guerrero da `r fm(guerrero, 3)`, que
+`r if (guerrero >= pb$ic["inf"] && guerrero <= pb$ic["sup"]) "cae dentro" else "cae fuera"`
+del IC del perfil. Se usa el perfil $G(\lambda)$ porque es el criterio que permite
+construir el intervalo.
+
+**Decisión para el resto del OE1.** Transformación
+`r if (cero_dentro) "logarítmica ($\\lambda = 0$)" else paste0("Box-Cox con $\\lambda = ", fm(pb$lambda, 3), "$")`,
+estimada solo con las `r n_ent` observaciones del entrenamiento. 
+
+   
+ 
+
+
+
