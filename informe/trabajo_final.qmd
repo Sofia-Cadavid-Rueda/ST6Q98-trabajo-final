@@ -5,6 +5,7 @@ format:
   html:
     toc: true
     embed-resources: true
+    format-links: false
   pdf:
     toc: true
 execute:
@@ -21,6 +22,7 @@ suppressPackageStartupMessages({
   library(patchwork)
   library(knitr)
 })
+here::i_am("informe/trabajo_final.qmd")
 source(here::here("R", "01-descarga.R"))
 source(here::here("R", "02-limpieza.R"))
 
@@ -300,10 +302,470 @@ El método de Guerrero da `r fm(guerrero, 3)`, que
 del IC del perfil. Se usa el perfil $G(\lambda)$ porque es el criterio que permite
 construir el intervalo.
 
-**Decisión para el resto del OE1.** Transformación
-`r if (cero_dentro) "logarítmica ($\\lambda = 0$)" else paste0("Box-Cox con $\\lambda = ", fm(pb$lambda, 3), "$")`,
-estimada solo con las `r n_ent` observaciones del entrenamiento. 
+```{r}
+#| label: funciones-pasos-3-5
+# paso 3
+# Valor p con los topes de tseries: sus tablas acotan el p entre 0,01 y 0,99
+# (ADF, PP) o entre 0,01 y 0,10 (KPSS).
+fp <- function(p, techo = 0.99) {
+  if (is.na(p)) return("—")
+  # Notacion matematica: se ve bien en HTML y en PDF (la fuente de LaTeX no
+  # tiene los caracteres sueltos de menor o igual y mayor o igual)
+  if (p <= 0.01) return("$\\leq 0{,}01$")
+  if (p >= techo) return(paste0("$\\geq ", sub(",", "{,}", fm(techo), fixed = TRUE), "$"))
+  fm(p, 3)
+}
 
+# Numero en notacion matematica: el signo menos no se separa del numero
+# cuando la tabla es angosta (PDF)
+fm_mat <- function(x, d = 2) paste0("$", gsub(",", "{,}", trimws(fm(x, d)), fixed = TRUE), "$")
+
+# Serie transformada como objeto ts mensual
+serie_ts <- function(entrenamiento, lambda) {
+  y <- entrenamiento$y
+  z <- if (abs(lambda) < 1e-8) log(y) else (y^lambda - 1) / lambda
+  inicio <- as.Date(min(entrenamiento$mes))
+  stats::ts(z, frequency = 12,
+            start = c(as.integer(format(inicio, "%Y")), as.integer(format(inicio, "%m"))))
+}
+
+# Las cuatro combinaciones de diferencias que se prueban, de menos a mas
+versiones_serie <- function(z) {
+  list(
+    list(nombre = "Niveles", d = 0, D = 0, x = z),
+    list(nombre = "Diferencia regular", d = 1, D = 0, x = diff(z)),
+    list(nombre = "Diferencia estacional", d = 0, D = 1, x = diff(z, lag = 12)),
+    list(nombre = "Regular y estacional", d = 1, D = 1, x = diff(diff(z, lag = 12)))
+  )
+}
+
+# ADF, PP y KPSS sobre cada version. En niveles, ADF y PP incluyen tendencia y
+# la KPSS tiene como nula la estacionariedad alrededor de una tendencia; asi se
+# distingue una tendencia deterministica (d = 0) de una raiz unitaria (d = 1).
+pruebas_estacionariedad <- function(z, alfa = 0.05) {
+  purrr::map_dfr(versiones_serie(z), function(v) {
+    nula <- if (v$d == 0 && v$D == 0) "Trend" else "Level"
+    adf  <- suppressWarnings(tseries::adf.test(v$x))
+    pp   <- suppressWarnings(tseries::pp.test(v$x))
+    kpss <- suppressWarnings(tseries::kpss.test(v$x, null = nula))
+    tibble::tibble(
+      version = v$nombre, d = v$d, D = v$D, n = length(v$x),
+      adf_est = unname(adf$statistic), adf_p = adf$p.value,
+      pp_est = unname(pp$statistic), pp_p = pp$p.value,
+      kpss_nula = if (nula == "Trend") "en tendencia" else "en nivel",
+      kpss_est = unname(kpss$statistic), kpss_p = kpss$p.value,
+      estacionaria = adf$p.value < alfa & pp$p.value < alfa & kpss$p.value >= alfa
+    )
+  })
+}
+
+# Regla: la menor diferenciacion en la que las tres pruebas coinciden en
+# estacionariedad (ADF y PP rechazan la raiz unitaria, KPSS no rechaza).
+decidir_diferencias <- function(tabla) {
+  candidatas <- tabla |> filter(estacionaria) |> arrange(d + D, desc(d))
+  if (nrow(candidatas) == 0) {
+    warning("Ninguna version es estacionaria segun las tres pruebas.")
+    return(tabla[nrow(tabla), ])
+  }
+  candidatas[1, ]
+}
+
+# Complemento para D: pruebas de raiz unitaria estacional
+pruebas_raiz_estacional <- function(z) {
+  tibble::tibble(
+    Prueba = c("OCSB (Osborn, Chui, Smith y Birchenhall)", "Canova-Hansen"),
+    `Hipótesis nula` = c("Hay raíz unitaria estacional", "La estacionalidad es estable (determinística)"),
+    `D sugerido` = c(forecast::nsdiffs(z, test = "ocsb"), forecast::nsdiffs(z, test = "ch"))
+  )
+}
+
+graficar_versiones <- function(z) {
+  datos <- purrr::map_dfr(versiones_serie(z), function(v) {
+    tibble::tibble(version = sprintf("%s (d = %d, D = %d)", v$nombre, v$d, v$D),
+                   mes = fecha_ts(v$x), valor = as.numeric(v$x))
+  })
+  datos$version <- factor(datos$version, levels = unique(datos$version))
+  # Linea en cero solo en las versiones diferenciadas (en niveles aplasta la serie)
+  ceros <- tibble::tibble(version = factor(levels(datos$version)[-1], levels = levels(datos$version)))
+  ggplot(datos, aes(mes, valor)) +
+    geom_hline(data = ceros, aes(yintercept = 0), colour = "grey55", linewidth = 0.3) +
+    geom_line(colour = "#1b6ca8") +
+    facet_wrap(~version, ncol = 2, scales = "free_y") +
+    labs(title = "Serie transformada con cada combinación de diferencias",
+         subtitle = "Tramo de entrenamiento",
+         x = "Mes", y = "Valor") +
+    theme_minimal(base_size = 10)
+}
+
+# Fechas (primer dia del mes) de un ts mensual
+fecha_ts <- function(x) {
+  tiempo <- as.numeric(stats::time(x))
+  anio <- floor(tiempo + 1e-8)
+  mes <- round((tiempo - anio) * 12) + 1
+  as.Date(sprintf("%d-%02d-01", as.integer(anio), as.integer(mes)))
+}
+
+
+# paso 4
+# Version estacionaria de la serie segun la decision del paso 3. Con d = 0 la
+# tendencia es deterministica y se quita con una regresion lineal; los efectos
+# mensuales no se quitan, para que la ACF muestre si queda estacionalidad.
+serie_estacionaria <- function(z, d, D) {
+  x <- z
+  if (D == 1) x <- diff(x, lag = 12)
+  if (d == 1) x <- diff(x)
+  if (d == 0 && D == 0) {
+    t <- seq_along(x)
+    x <- stats::ts(stats::residuals(stats::lm(x ~ t)), frequency = 12, start = stats::start(x))
+  }
+  x
+}
+
+acf_pacf_tabla <- function(x, rezago_max = 36) {
+  n <- length(x)
+  tibble::tibble(
+    rezago = seq_len(rezago_max),
+    acf  = stats::acf(x, lag.max = rezago_max, plot = FALSE)$acf[-1],
+    pacf = as.numeric(stats::pacf(x, lag.max = rezago_max, plot = FALSE)$acf),
+    banda = 1.96 / sqrt(n),
+    estacional = rezago %% 12 == 0
+  ) |>
+    mutate(acf_sig = abs(acf) > banda, pacf_sig = abs(pacf) > banda)
+}
+
+graficar_acf_pacf <- function(x, titulo, rezago_max = 36) {
+  tab <- acf_pacf_tabla(x, rezago_max)
+  datos <- tibble::tibble(mes = fecha_ts(x), valor = as.numeric(x))
+
+  panel <- function(columna, nombre) {
+    ggplot(tab, aes(rezago, .data[[columna]])) +
+      geom_hline(yintercept = 0, colour = "grey55", linewidth = 0.3) +
+      geom_hline(yintercept = c(-1, 1) * tab$banda[1], linetype = "dashed", colour = "grey40") +
+      geom_segment(aes(xend = rezago, yend = 0, colour = estacional), linewidth = 0.7) +
+      geom_point(aes(colour = estacional), size = 1.3) +
+      scale_colour_manual(values = c(`FALSE` = "#1b6ca8", `TRUE` = "#d95f02"), guide = "none") +
+      scale_x_continuous(breaks = seq(0, rezago_max, 6)) +
+      labs(title = nombre, x = "Rezago (meses)", y = nombre) +
+      theme_minimal(base_size = 10)
+  }
+
+  p_serie <- ggplot(datos, aes(mes, valor)) +
+    geom_hline(yintercept = 0, colour = "grey55", linewidth = 0.3) +
+    geom_line(colour = "#1b6ca8") +
+    labs(title = titulo, subtitle = "Tramo de entrenamiento", x = "Mes", y = "Valor") +
+    theme_minimal(base_size = 10)
+
+  fig <- p_serie / (panel("acf", "ACF") | panel("pacf", "PACF")) +
+    plot_layout(heights = c(1, 1.1))
+  list(figura = fig, tabla = tab)
+}
+
+lista_rezagos <- function(r) {
+  if (length(r) == 0) return("ninguno")
+  if (length(r) == 1) return(as.character(r))
+  paste(paste(r[-length(r)], collapse = ", "), "y", r[length(r)])
+}
+
+
+# paso 5
+MESES <- c("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+MESES_LARGOS <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+                  "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+# Prueba F de los once efectos mensuales sobre la version estacionaria
+# elegida en el paso 3: con d = 0 se controla por la tendencia lineal; con d = 1 la variable
+# es la serie diferenciada y el intercepto es la deriva.
+prueba_efectos_mensuales <- function(z, d, D) {
+  x <- z
+  if (D == 1) x <- diff(x, lag = 12)
+  if (d == 1) x <- diff(x)
+  t <- seq_along(x)
+  mes <- factor(stats::cycle(x), levels = 1:12, labels = MESES)
+  f0 <- if (d == 0) stats::lm(x ~ t) else stats::lm(x ~ 1)
+  f1 <- if (d == 0) stats::lm(x ~ t + mes, contrasts = list(mes = "contr.sum"))
+        else stats::lm(x ~ mes, contrasts = list(mes = "contr.sum"))
+  a <- stats::anova(f0, f1)
+
+  # Efecto de cada mes como desviacion del mes promedio (suman cero). En log,
+  # 100 * efecto es aproximadamente el porcentaje sobre el mes promedio.
+  b <- stats::coef(f1)[grep("^mes", names(stats::coef(f1)))]
+  V <- stats::vcov(f1)[names(b), names(b)]
+  L <- rbind(diag(11), rep(-1, 11))
+  ef <- as.numeric(L %*% b)
+  ee <- sqrt(diag(L %*% V %*% t(L)))
+
+  list(
+    f = tibble::tibble(F = a$F[2], gl1 = a$Df[2], gl2 = a$Res.Df[2], p = a$`Pr(>F)`[2]),
+    residuos_lb = stats::Box.test(stats::residuals(f1), lag = 12, type = "Ljung-Box"),
+    efectos = tibble::tibble(mes = factor(MESES, levels = MESES),
+                             efecto = 100 * ef,
+                             inf = 100 * (ef - 1.96 * ee),
+                             sup = 100 * (ef + 1.96 * ee)),
+    x = x, t = t, mes = mes
+  )
+}
+
+# Robustez: razon de verosimilitud con errores ARMA, que si tiene en cuenta la
+# autocorrelacion de los residuos. Se repite con varias especificaciones de
+# los errores para que la conclusion no dependa de una sola.
+prueba_efectos_arma <- function(pe, d,
+                                ordenes = list(c(0, 0, 0), c(1, 0, 0), c(0, 0, 1),
+                                               c(1, 0, 1), c(2, 0, 0))) {
+  M <- stats::model.matrix(~ pe$mes)[, -1]
+  X0 <- if (d == 0) cbind(t = pe$t) else NULL
+  X1 <- if (d == 0) cbind(t = pe$t, M) else M
+  purrr::map_dfr(ordenes, function(o) {
+    m0 <- forecast::Arima(pe$x, order = o, xreg = X0, method = "ML")
+    m1 <- forecast::Arima(pe$x, order = o, xreg = X1, method = "ML")
+    rv <- 2 * (m1$loglik - m0$loglik)
+    tibble::tibble(
+      `Errores` = sprintf("ARMA(%d, %d)", o[1], o[3]),
+      `AICc sin meses` = m0$aicc, `AICc con meses` = m1$aicc,
+      `Razón de verosimilitud` = rv,
+      p = stats::pchisq(rv, df = ncol(M), lower.tail = FALSE)
+    )
+  })
+}
+
+graficar_efectos_mensuales <- function(efectos, p_valor) {
+  ggplot(efectos, aes(mes, efecto)) +
+    geom_hline(yintercept = 0, colour = "grey55", linewidth = 0.6) +
+    geom_errorbar(aes(ymin = inf, ymax = sup), width = 0.25, colour = "#9ecae1", linewidth = 0.8) +
+    geom_point(colour = "#1b6ca8", size = 2.2) +
+    labs(title = "Efecto de cada mes sobre el nivel",
+         subtitle = sprintf("Desviación respecto al mes promedio, con IC del 95 %%; prueba F conjunta: p = %s",
+                            fm(p_valor, 3)),
+         x = "Mes", y = "Efecto (% sobre el mes promedio)") +
+    theme_minimal(base_size = 10)
+}
+```
+
+## Paso 3. Órdenes de integración con ADF, PP y KPSS
+
+**Qué se busca.** Cuántas diferencias regulares de ($d$) y estacionales ($D$)
+necesita la serie transformada para ser estacionaria. Tambien apliacmos la diferenciacion de menos que
+deja una raíz unitaria; si se diferencia de más se introduce una raíz unitaria en la parte MA,
+que se ve como un coeficiente MA estimado cerca de $-1$.
+
+**Cómo se hace.**
+
+1. Tomamos la serie transformada $z_t$ del paso anterior(paso2) y construimos cuatro
+   versiones: en niveles ($d = 0, D = 0$), con diferencia regular
+   $\nabla z_t = z_t - z_{t-1}$, con diferencia estacional
+   $\nabla_{12} z_t = z_t - z_{t-12}$ y con ambas.
+2. A cada versión se le aplican tres pruebas:
+   - **ADF** (Dickey-Fuller aumentada). $H_0$: hay raíz unitaria.
+   - **PP** (Phillips-Perron). $H_0$: hay raíz unitaria; corrige la
+     autocorrelación de forma no paramétrica en lugar de agregar rezagos.
+   - **KPSS**. $H_0$: la serie es estacionaria. Invierte la hipótesis de las dos
+     anteriores, de modo que las tres juntas son más confiables que cada una.
+3. En niveles, ADF y PP incluyen tendencia lineal y la KPSS tiene como nula la
+   estacionariedad alrededor de una tendencia. Con estas pruebas se logra distingue una tendencia
+   **determinística** (la serie oscila alrededor de una recta: $d = 0$) de una
+   **raíz unitaria** (la serie deriva: $d = 1$).
+4. **Regla de decisión.** Elegimos la menor diferenciación en la que las tres
+   pruebas coinciden al 5 %: ADF y PP rechazan la raíz unitaria y KPSS que no rechaza
+   la estacionariedad.
+5. Como ADF, PP y KPSS no están diseñadas para raíces unitarias estacionales, $D$
+   se contrasta además con las pruebas OCSB y Canova-Hansen.
+
+```{r}
+#| label: paso3
+# Lambda decidido en el paso 2: logaritmo si el 0 esta dentro del IC del perfil
+lambda_adoptado <- if (cero_dentro) 0 else pb$lambda
+z      <- serie_ts(entrenamiento, lambda_adoptado)
+ur     <- pruebas_estacionariedad(z)
+dec    <- decidir_diferencias(ur)
+d_ord  <- dec$d
+D_ord  <- dec$D
+ur_est <- pruebas_raiz_estacional(z)
+niv    <- ur |> filter(d == 0, D == 0)
+```
+
+```{r}
+#| label: fig-versiones
+#| fig-cap: "Serie transformada del entrenamiento con cada combinación de diferencias."
+#| fig-width: 8
+#| fig-height: 5.5
+graficar_versiones(z)
+```
+
+```{r}
+#| label: tbl-raiz-unitaria
+#| tbl-cap: "Pruebas de raíz unitaria sobre la serie transformada. La nula de la KPSS es estacionariedad alrededor de una tendencia en niveles y estacionariedad en nivel en las demás versiones. Los valores p de `tseries` están acotados por sus tablas: entre 0,01 y 0,99 para ADF y PP, y entre 0,01 y 0,10 para KPSS."
+ur |>
+  transmute(`Versión` = c("Niveles", "Regular", "Estacional", "Ambas")[match(version, ur$version)],
+            d, D, n,
+            `ADF` = fm_mat(adf_est), `p ADF` = vapply(adf_p, fp, ""),
+            `PP` = fm_mat(pp_est, 1), `p PP` = vapply(pp_p, fp, ""),
+            `KPSS` = fm(kpss_est, 3), `p KPSS` = vapply(kpss_p, fp, "", techo = 0.10),
+            `¿Estacionaria?` = if_else(estacionaria, "Sí", "No")) |>
+  kable(align = "lccccccccc")
+```
+
+```{r}
+#| label: tbl-raiz-estacional
+#| tbl-cap: "Pruebas de raíz unitaria estacional sobre la serie transformada."
+kable(ur_est, align = "llc")
+```
+
+**Lectura.** Los resultados obetnidos en los niveles fueron:
+ADF da `r fm(niv$adf_est)` (p `r fp(niv$adf_p)`) y PP
+da p `r fp(niv$pp_p)`: `r if (niv$adf_p < 0.05 && niv$pp_p < 0.05) "con estos resultados vemos que las dos Pruebas rechazan la raíz unitaria" else "con estos resultados vemos que no hay evidencia suficiente para rechazar la raíz unitaria"`.
+La KPSS con nula de estacionariedad en tendencia da p
+`r fp(niv$kpss_p, techo = 0.10)`:
+`r if (niv$kpss_p >= 0.05) "no se rechaza que la serie sea estacionaria alrededor de una tendencia" else "se rechaza que la serie sea estacionaria alrededor de una tendencia"`.
+`r if (niv$estacionaria) "Las tres pruebas coinciden en que la tendencia es determinística: la serie transformada oscila alrededor de una recta y no necesita diferencia regular." else "Las pruebas no coinciden en niveles, así que la serie necesita al menos una diferencia."`
+Las pruebas estacionales sugieren $D = `r ur_est[["D sugerido"]][1]`$ (OCSB) y
+$D = `r ur_est[["D sugerido"]][2]`$ (Canova-Hansen),
+`r if (all(ur_est[["D sugerido"]] == D_ord)) "lo que confirma el resultado de la regla" else "lo que no coincide con la regla y debe discutirse"`.
+
+`r if (d_ord == 0 && any(ur$estacionaria & ur$d + ur$D > 0)) "Las versiones diferenciadas también salen nos dieron estacionarias, pero eso no justifica diferenciar: una serie estacionaria sigue siéndolo al diferenciarla, solo que con una raíz unitaria en la parte MA. Por eso la regla toma la menor diferenciación." else ""`
+
+**Decisión.** $d = `r d_ord`$ y $D = `r D_ord`$
+(`r dec$version`).
+`r if (d_ord == 0) "La tendencia se modela como determinística (un término lineal en el tiempo), no con una diferencia." else ""`
+
+## Paso 4. ACF y PACF de la serie transformada y estacionaria
+
+**Qué se busca.** Ver qué estructura de autocorrelación queda en la serie
+estacionaria, para proponer los órdenes $p, q$ (no estacionales) y $P, Q$
+(estacionales) que se comparan en el OE2.
+
+**Cómo se hace.**
+
+1. Se toma la serie transformada con las diferencias obtenidas en el paso 3.
+   `r if (d_ord == 0 && D_ord == 0) "Como $d = 0$, tenemos la tendencia que es determinística y se quita con una regresión lineal en el tiempo; lo que nos queda es la serie a identificar. Los efectos mensuales no se quitan, para que la ACF muestre si queda estacionalidad." else ""`
+2. Se calculan la ACF y la PACF hasta el rezago 36 (tres años).
+3. Un rezago es significativo si su autocorrelación sale de la banda
+   $\pm 1{,}96/\sqrt{n}$, la banda aproximada al 95 % bajo ruido blanco.
+4. Los rezagos estacionales (12, 24, 36) se marcan en naranja: si son
+   significativos, indican estructura estacional ($P$ o $Q$).
+
+```{r}
+#| label: paso4
+x_id  <- serie_estacionaria(z, d_ord, D_ord)
+ap    <- graficar_acf_pacf(
+  x_id,
+  if (d_ord == 0 && D_ord == 0) "Serie transformada sin tendencia lineal" else "Serie transformada y diferenciada"
+)
+sig_acf  <- ap$tabla$rezago[ap$tabla$acf_sig]
+sig_pacf <- ap$tabla$rezago[ap$tabla$pacf_sig]
+sig_est  <- ap$tabla$rezago[ap$tabla$estacional & (ap$tabla$acf_sig | ap$tabla$pacf_sig)]
+```
+
+```{r}
+#| label: fig-acf-pacf
+#| fig-cap: "Serie a identificar y sus funciones de autocorrelación simple y parcial. Línea punteada: banda $\\pm 1{,}96/\\sqrt{n}$. En naranja, los rezagos estacionales."
+#| fig-width: 8
+#| fig-height: 7
+ap$figura
+```
+
+**Lectura.** Con un $n = `r length(x_id)`$ la banda es $\pm `r fm(ap$tabla$banda[1], 3)`$.
+Vemos que le comportamiento del ACF que se sale de la banda en los rezagos `r lista_rezagos(sig_acf)` y la PACF en
+`r lista_rezagos(sig_pacf)`, de 36 rezagos en cada una. Con eso rezagos y una
+banda al 95 % se esperan obtener cerca de dos salidas solo por el azar, así que tenemos pocos
+rezagos aislados no son por sí solos evidencia de estructura.
+`r if (length(sig_est) == 0) "Ningún rezago estacional (12, 24, 36) nos dio significativo, de modo que no aparece estructura estacional que pida términos $P$ o $Q$." else paste0("Los rezagos estacionales ", lista_rezagos(sig_est), " son significativos, lo que sugiere probar términos estacionales $P$ o $Q$.")`
+`r if (!(1 %in% sig_acf) && !(1 %in% sig_pacf)) "El rezago #1 nos arrojo que no es significativo en ninguna de las dos funciones, lo que apunta a órdenes bajos." else "El rezago #1 es significativo, lo que sugiere al menos un término AR o MA de orden 1."`
+
+**Decisión.** Los candidatos del OE2 parten de órdenes bajos,
+$p, q \in \{0, 1, 2\}$ y $P, Q \in \{0, 1\}$, para que la comparación por AICc
+decida si los rezagos aislados justifican algún término.
+
+## Paso 5. Prueba F de efectos mensuales
+
+**Qué se busca.** Saber si hay un componente estacionalen la serie que se distinga de la
+tendencia: si el nivel de la serie cambia de forma sistemática según el mes del
+año.
+
+**Cómo se hace.**
+
+1. Se ajustan dos regresiones sobre la serie del paso 3:
+   `r if (d_ord == 0) "$$z_t = \\beta_0 + \\beta_1 t + \\varepsilon_t \\qquad \\text{y} \\qquad z_t = \\beta_0 + \\beta_1 t + \\sum_{m=1}^{11} \\gamma_m D_{mt} + \\varepsilon_t,$$" else "$$\\nabla z_t = \\mu + \\varepsilon_t \\qquad \\text{y} \\qquad \\nabla z_t = \\mu + \\sum_{m=1}^{11} \\gamma_m D_{mt} + \\varepsilon_t,$$"`
+   donde $D_{mt}$ vale 1 si el mes $t$ es el mes $m$. Los efectos se miden como
+   desviaciones del mes promedio, así que los doce suman cero.
+2. Se contrasta $H_0: \gamma_1 = \dots = \gamma_{11} = 0$ con la prueba
+   $$
+   F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS}_1)/11}{\mathrm{RSS}_1/(n - k)},
+   $$
+   que bajo $H_0$ sigue una $F(11,\, n-k)$.
+3. La prueba F supone errores incorrelados. Como robustez, se repite con una
+   razón de verosimilitud en la que los errores siguen un ARMA, que sí tiene en
+   cuenta la autocorrelación. Se usan cinco especificaciones de los errores para
+   que la conclusión no dependa de una sola.
+
+```{r}
+#| label: paso5
+pe   <- prueba_efectos_mensuales(z, d_ord, D_ord)
+pe_a <- prueba_efectos_arma(pe, d_ord)
+hay_estacionalidad <- pe$f$p < 0.05
+amplitud <- diff(range(pe$efectos$efecto))
+mes_max  <- MESES_LARGOS[which.max(pe$efectos$efecto)]
+mes_min  <- MESES_LARGOS[which.min(pe$efectos$efecto)]
+```
+
+```{r}
+#| label: fig-efectos
+#| fig-cap: "Efecto estimado de cada mes, como porcentaje sobre el mes promedio, con su intervalo del 95 %."
+#| fig-width: 8
+#| fig-height: 4.5
+graficar_efectos_mensuales(pe$efectos, pe$f$p)
+```
+
+```{r}
+#| label: tbl-efectos
+#| tbl-cap: "Prueba de efectos mensuales: F clásica y razón de verosimilitud con errores ARMA."
+bind_rows(
+  tibble::tibble(Prueba = "F clásica (errores incorrelados)",
+                 Estadístico = sprintf("F(%d, %d) = %s", pe$f$gl1, pe$f$gl2, fm(pe$f$F, 3)),
+                 p = fm(pe$f$p, 3)),
+  pe_a |> transmute(Prueba = paste("Razón de verosimilitud, errores", Errores),
+                    Estadístico = sprintf("RV = %s", fm(`Razón de verosimilitud`)),
+                    p = fm(p, 3))
+) |>
+  kable(align = "lcc")
+```
+
+**Lectura.** La prueba F nos dio
+$F(`r pe$f$gl1`, `r pe$f$gl2`) = `r fm(pe$f$F, 3)`$ con p = `r fm(pe$f$p, 3)`:
+`r if (hay_estacionalidad) "donde se rechaza que los efectos mensuales sean cero" else "donde no se rechaza que los efectos mensuales sean cero"`.
+El efecto más alto que nos dio la prueba es el de `r mes_max` y el más bajo el de `r mes_min`, con una
+diferencia de `r fm(amplitud, 1)` puntos porcentuales entre ambos;
+`r if (all(pe$efectos$inf <= 0 & pe$efectos$sup >= 0)) "todos los intervalos del 95 % contienen el 0" else "algunos intervalos del 95 % no contienen el 0"`.
+Los residuos de la regresión
+`r if (pe$residuos_lb$p.value < 0.05) paste0("están autocorrelacionados (Ljung-Box a 12 rezagos, p = ", fm(pe$residuos_lb$p.value, 3), "), así que el valor p de la F es aproximado") else paste0("no muestran autocorrelación (Ljung-Box a 12 rezagos, p = ", fm(pe$residuos_lb$p.value, 3), ")")`.
+Con errores ARMA, la razón de verosimilitud nos da valores p entre
+`r fm(min(pe_a$p), 3)` y `r fm(max(pe_a$p), 3)`, y el AICc
+`r if (all(pe_a[["AICc sin meses"]] < pe_a[["AICc con meses"]])) "prefiere en todos los casos el modelo sin efectos mensuales" else "no prefiere siempre el mismo modelo"`:
+`r if (all(pe_a$p >= 0.05) == !hay_estacionalidad) "la conclusión no cambia al tener en cuenta la autocorrelación" else "la conclusión cambia al tener en cuenta la autocorrelación, y debe discutirse"`.
+
+**Decisión.**
+`r if (!hay_estacionalidad && all(pe_a$p >= 0.05)) "No hay un componente estacional especificos de la tendencia en el tramo de entrenamiento. La estacionalidad que se vemos a simple vista es pequeña frente al ruido mensual y no justifica efectos mensuales fijos; si existe, se deja a los términos $P$ y $Q$ del OE2, que la comparación por AICc aceptará o descartará." else "Hay un componente estacional distinguible de la tendencia: se modela con efectos mensuales determinísticos en el OE2."`
+
+## Resumen del OE1
+
+```{r}
+#| label: tbl-resumen-oe1
+#| tbl-cap: "Decisiones del OE1, tomadas solo con el tramo de entrenamiento."
+estac_txt <- if (!hay_estacionalidad && all(pe_a$p >= 0.05)) {
+  "Sin efectos mensuales fijos (se prueban P, Q en el OE2)"
+} else {
+  "Efectos mensuales determinísticos"
+}
+tibble::tibble(
+  Decisión = c("Transformación", "Diferencia regular (d)", "Diferencia estacional (D)",
+               "Tendencia", "Estacionalidad"),
+  Resultado = c(
+    if (lambda_adoptado == 0) "Logaritmo ($\\lambda = 0$)" else paste0("Box-Cox, $\\lambda = ", fm(lambda_adoptado, 3), "$"),
+    as.character(d_ord), as.character(D_ord),
+    if (d_ord == 0) "Determinística (lineal en el tiempo)" else "Estocástica (diferencia regular)",
+    estac_txt),
+  Sustento = c("Pasos 1 y 2", "Paso 3", "Paso 3", "Paso 3", "Pasos 4 y 5")
+) |>
+  kable(align = "lll")
+```
    
  
 

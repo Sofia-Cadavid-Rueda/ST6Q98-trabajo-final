@@ -38,6 +38,7 @@ especificacion_sarima <- function(p = 0, d = 0, q = 0, P = 0, D = 0, Q = 0,
 }
 
 
+
 describir_especificacion <- function(esp) {
   o <- esp$orden
   extra <- c(
@@ -51,16 +52,11 @@ describir_especificacion <- function(esp) {
 }
 
 
-describir_especificacion <- function(esp) {
-  o <- esp$orden
-  extra <- c(
-    if (esp$tendencia) "tendencia",
-    if (esp$estacionalidad == "deterministica") "efectos mensuales",
-    if (esp$constante && (o["d"] + o["D"]) == 1) "deriva"
-  )
-  base <- sprintf("SARIMA(%d,%d,%d)(%d,%d,%d)[12]",
-                  o["p"], o["d"], o["q"], o["P"], o["D"], o["Q"])
-  if (length(extra) == 0) base else paste(base, "+", paste(extra, collapse = " + "))
+estimar_lambda <- function(y, lambda = "guerrero", m = 12) {
+  if (is.numeric(lambda)) {
+    return(lambda)
+  }
+  forecast::BoxCox.lambda(stats::ts(y, frequency = m), method = "guerrero")
 }
 
 
