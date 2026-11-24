@@ -40,7 +40,6 @@ n_ent         <- nrow(entrenamiento)
 
 ```{r}
 #| label: funciones
-"paso 1"
 resumen_anual <- function(entrenamiento) {
   entrenamiento |>
     as.data.frame() |>
