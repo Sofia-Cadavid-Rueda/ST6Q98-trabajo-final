@@ -1,0 +1,5 @@
+version,n,adf_estadistico,adf_p,pp_p,kpss_nula,kpss_p,lectura
+Niveles,115,-5.284946657803857,0.01,0.01,estacionaria en tendencia,0.1,"Estacionaria (ADF rechaza raiz unitaria, KPSS no rechaza estacionariedad)"
+Diferencia regular,114,-7.774292384495067,0.01,0.01,estacionaria en nivel,0.1,"Estacionaria (ADF rechaza raiz unitaria, KPSS no rechaza estacionariedad)"
+Diferencia estacional,103,-4.250518816295032,0.01,0.01,estacionaria en nivel,0.1,"Estacionaria (ADF rechaza raiz unitaria, KPSS no rechaza estacionariedad)"
+Diferencia regular y estacional,102,-7.657880114486269,0.01,0.01,estacionaria en nivel,0.1,"Estacionaria (ADF rechaza raiz unitaria, KPSS no rechaza estacionariedad)"

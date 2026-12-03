@@ -1,6 +1,15 @@
 # R/04-validacion.R
-# Validacion del pronostico: origen movil, metricas por horizonte, cobertura
-# empirica, prueba de Diebold y Mariano y analisis de sensibilidad.
+# Validacion del pronostico (OE3 y OE4): origen movil, metricas por horizonte,
+# cobertura empirica, prueba de Diebold y Mariano y analisis de sensibilidad.
+#
+# Requiere R/03-modelos.R, del cual usa: estimar_lambda(), modelo_sarima(),
+# describir_especificacion(), resumir_pronostico() y pronostico_bootstrap().
+# Asi el modelo que se valida es exactamente el que eligio el OE2 (con su
+# tendencia deterministica, su constante y su lambda), sin duplicar codigo.
+
+if (!exists("modelo_sarima", mode = "function")) {
+  source(here::here("R", "03-modelos.R"))
+}
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -15,7 +24,17 @@ suppressPackageStartupMessages({
 
 MODELOS <- c("sarima", "holt_winters", "naive_estacional")
 
+ETIQUETAS_MODELOS <- c(sarima = "SARIMA",
+                       holt_winters = "Holt-Winters multiplicativo",
+                       naive_estacional = "Naive estacional")
 
+
+# ---------------------------------------------------------------------------
+# Origenes y escalador
+# ---------------------------------------------------------------------------
+
+# Origenes o = n_inicio, ..., n - h_max. Con n = 144, n_inicio = 115 y
+# h_max = 3 son 27 origenes: julio de 2023 a septiembre de 2025.
 origenes_validacion <- function(n, n_inicio = 115, h_max = 3) {
   if (n_inicio + h_max > n) {
     stop("No hay datos suficientes: n_inicio + h_max supera el largo de la serie.")
@@ -23,77 +42,39 @@ origenes_validacion <- function(n, n_inicio = 115, h_max = 3) {
   seq(n_inicio, n - h_max)
 }
 
+# Escalador del MASE: error absoluto medio del naive estacional calculado SOLO
+# con los datos disponibles hasta el origen (q_o del marco teorico).
 escalador_mase <- function(y, m = 12) {
   mean(abs(diff(y, lag = m)))
 }
 
 
-estimar_lambda <- function(y, lambda = "guerrero", m = 12) {
-  if (is.numeric(lambda)) {
-    return(lambda)
+# ---------------------------------------------------------------------------
+# Pronostico desde un origen
+# ---------------------------------------------------------------------------
+
+# Estima los tres metodos con el tramo `entrenamiento` y pronostica h_max pasos.
+# `esp` es la especificacion del OE2 (objeto especificacion_sarima de 03).
+# El lambda se toma de esp$lambda; si es numerico (lambda = 0) queda fijo y no
+# depende de los datos de prueba.
+pronosticar_desde_origen <- function(entrenamiento, h_max, esp, B = 1000,
+                                     semilla = 1, escala = NULL) {
+  if (!inherits(esp, "especificacion_sarima")) {
+    stop("`esp` debe ser la especificacion del OE2 (mod$especificacion).")
   }
-  forecast::BoxCox.lambda(stats::ts(y, frequency = m), method = "guerrero")
-}
-
-
-formula_sarima <- function(orden, lambda, constante = FALSE) {
-  o <- as.integer(orden[c("p", "d", "q", "P", "D", "Q")])
-  if (anyNA(o)) {
-    stop("`orden` debe tener los nombres p, d, q, P, D y Q.")
-  }
-  stats::as.formula(sprintf(
-    "box_cox(y, %s) ~ %d + pdq(%d, %d, %d) + PDQ(%d, %d, %d, period = 12)",
-    format(lambda, digits = 15), as.integer(constante),
-    o[1], o[2], o[3], o[4], o[5], o[6]
-  ))
-}
-
-
-resumir_pronostico <- function(fc, tipo) {
-  dist <- fc[["y"]]
-  tibble(
-    modelo = fc[[".model"]],
-    tipo   = tipo,
-    fecha  = fc[[index_var(fc)]],
-    media  = fc[[".mean"]],
-    l80    = quantile(dist, 0.100),
-    u80    = quantile(dist, 0.900),
-    l95    = quantile(dist, 0.025),
-    u95    = quantile(dist, 0.975)
-  ) |>
-    group_by(modelo, tipo) |>
-    mutate(h = row_number()) |>
-    ungroup()
-}
-
-
-pronostico_bootstrap <- function(ajustes, h_max, B) {
-  solo_sarima <- select(ajustes, sarima)
-  if (exists("bootstrap_iid", envir = asNamespace("fabletools"))) {
-    solo_sarima |>
-      mutate(sarima = fabletools::bootstrap_iid(sarima, times = B)) |>
-      forecast(h = h_max)
-  } else {
-    forecast(solo_sarima, h = h_max, bootstrap = TRUE, times = B)
-  }
-}
-
-
-pronosticar_desde_origen <- function(entrenamiento, h_max, orden,
-                                     lambda = "guerrero", constante = FALSE,
-                                     B = 1000, semilla = 1, escala = NULL) {
   if (is.null(escala)) {
     escala <- escalador_mase(entrenamiento$y)
   }
-  lam <- estimar_lambda(entrenamiento$y, lambda)
-  f_sarima <- formula_sarima(orden, lam, constante)
+  lam <- estimar_lambda(entrenamiento$y, esp$lambda)
   
-  ajustes <- entrenamiento |>
-    model(
-      sarima           = ARIMA(!!f_sarima),
-      holt_winters     = ETS(y ~ error("M") + trend("A") + season("M")),
-      naive_estacional = SNAIVE(y ~ lag("year"))
-    )
+  ajustes <- suppressWarnings(
+    entrenamiento |>
+      model(
+        sarima           = modelo_sarima(esp, lam),
+        holt_winters     = ETS(y ~ error("M") + trend("A") + season("M")),
+        naive_estacional = SNAIVE(y ~ lag("year"))
+      )
+  )
   
   fallidos <- names(ajustes)[map_lgl(ajustes, ~ inherits(.x[[1]]$fit, "null_mdl"))]
   if (length(fallidos) > 0) {
@@ -103,24 +84,28 @@ pronosticar_desde_origen <- function(entrenamiento, h_max, orden,
   
   salida <- resumir_pronostico(forecast(ajustes, h = h_max), "parametrico")
   
+  # Banda por bootstrap de residuos, solo para el SARIMA (OE4)
   if (B > 0) {
     set.seed(semilla)
     fc_boot <- pronostico_bootstrap(ajustes, h_max, B)
     salida <- bind_rows(salida, resumir_pronostico(fc_boot, "bootstrap"))
   }
   
-  salida |>
-    mutate(
-      lambda = lam,
-      escala = escala
-    )
+  mutate(salida, lambda = lam, escala = escala)
 }
 
 
-validacion_origen_movil <- function(serie, orden, n_inicio = 115, h_max = 3,
+# ---------------------------------------------------------------------------
+# Validacion de origen movil
+# ---------------------------------------------------------------------------
+
+# ventana = "creciente": se estima con y_1, ..., y_o (caso base).
+# ventana = "deslizante": se estima con y_{o-L+1}, ..., y_o (sensibilidad).
+# En ambos casos el escalador usa y_1, ..., y_o, de modo que el MASE de las dos
+# configuraciones se mide con la misma vara y es comparable.
+validacion_origen_movil <- function(serie, esp, n_inicio = 115, h_max = 3,
                                     ventana = c("creciente", "deslizante"),
-                                    largo_ventana = 72, lambda = "guerrero",
-                                    constante = FALSE, B = 1000,
+                                    largo_ventana = 72, B = 1000,
                                     semilla = 20261120) {
   ventana <- match.arg(ventana)
   serie <- arrange(serie, mes)
@@ -129,14 +114,16 @@ validacion_origen_movil <- function(serie, orden, n_inicio = 115, h_max = 3,
     stop("largo_ventana no puede superar el primer origen (", min(origenes), ").")
   }
   
-  message(sprintf("Origen movil: %d origenes, ventana %s, h = 1..%d",
-                  length(origenes), ventana, h_max))
+  message(sprintf("Origen movil: %d origenes (%s a %s), ventana %s, h = 1..%d, modelo %s",
+                  length(origenes), format(serie$mes[min(origenes)]),
+                  format(serie$mes[max(origenes)]), ventana, h_max,
+                  describir_especificacion(esp)))
   
   pronos <- map_dfr(origenes, function(o) {
     inicio <- if (ventana == "creciente") 1 else o - largo_ventana + 1
-    entrenamiento <- serie |> slice(inicio:o)
-    pronosticar_desde_origen(entrenamiento, h_max, orden, lambda, constante,
-                             B, semilla + o,
+    entrenamiento <- slice(serie, inicio:o)
+    pronosticar_desde_origen(entrenamiento, h_max, esp, B = B,
+                             semilla = semilla + o,
                              escala = escalador_mase(serie$y[1:o])) |>
       mutate(origen = o, fecha_origen = serie$mes[o], .before = 1)
   })
@@ -152,6 +139,10 @@ validacion_origen_movil <- function(serie, orden, n_inicio = 115, h_max = 3,
     )
 }
 
+
+# ---------------------------------------------------------------------------
+# OE3: metricas por horizonte y curva de error
+# ---------------------------------------------------------------------------
 
 metricas_por_horizonte <- function(pronos, excluir_fechas = NULL) {
   base <- filter(pronos, tipo == "parametrico")
@@ -172,15 +163,13 @@ metricas_por_horizonte <- function(pronos, excluir_fechas = NULL) {
 
 
 graficar_curva_error <- function(metricas) {
-  etiquetas <- c(sarima = "SARIMA", holt_winters = "Holt-Winters multiplicativo",
-                 naive_estacional = "Naive estacional")
   ggplot(metricas, aes(x = h, y = MASE, colour = modelo, shape = modelo)) +
     geom_hline(yintercept = 1, linetype = "dashed", colour = "grey55") +
     geom_line(linewidth = 0.8) +
     geom_point(size = 2.5) +
     scale_x_continuous(breaks = sort(unique(metricas$h))) +
-    scale_colour_brewer(palette = "Dark2", labels = etiquetas) +
-    scale_shape_discrete(labels = etiquetas) +
+    scale_colour_brewer(palette = "Dark2", labels = ETIQUETAS_MODELOS) +
+    scale_shape_discrete(labels = ETIQUETAS_MODELOS) +
     labs(
       title = "Curva de error de la validacion de origen movil",
       subtitle = sprintf("MASE promedio sobre %d origenes comunes",
@@ -195,6 +184,14 @@ graficar_curva_error <- function(metricas) {
 }
 
 
+# ---------------------------------------------------------------------------
+# OE4: cobertura empirica
+# ---------------------------------------------------------------------------
+
+# Bilateral: el intervalo al c contiene a y (nominal c = 0,80 y 0,95).
+# Limite superior: y queda por debajo del limite superior del intervalo al c
+# (nominal (1 + c)/2 = 0,90 y 0,975).
+# La banda 1,96 * sqrt(c0 (1 - c0) / N) es la de aceptacion del marco teorico.
 cobertura_por_horizonte <- function(pronos) {
   pronos |>
     transmute(
@@ -218,12 +215,27 @@ cobertura_por_horizonte <- function(pronos) {
       banda = 1.96 * sqrt(nominal * (1 - nominal) / n_origenes),
       diferencia = cobertura - nominal,
       compatible = abs(diferencia) <= banda,
+      lectura = case_when(
+        compatible ~ "Compatible con el nominal",
+        diferencia < 0 ~ "Subcobertura: intervalo demasiado estrecho",
+        TRUE ~ "Sobrecobertura: intervalo demasiado ancho"
+      ),
       modelo = factor(modelo, levels = MODELOS)
     ) |>
     arrange(clase, nivel, h, modelo, tipo)
 }
 
 
+# ---------------------------------------------------------------------------
+# OE3: prueba de Diebold y Mariano
+# ---------------------------------------------------------------------------
+
+# Perdida = |error escalado|^potencia; con potencia = 1 la diferencia media es
+# la diferencia de MASE (d_o del marco teorico). h corrige la autocorrelacion
+# de los pronosticos solapados; forecast::dm.test aplica la correccion de
+# Harvey, Leybourne y Newbold. alternativa = "less": H1, el SARIMA tiene menor
+# perdida. Los modelos no estan anidados (SARIMA vs. naive estacional y vs.
+# Holt-Winters), de modo que la prueba es aplicable.
 prueba_dm <- function(pronos, referente, h, potencia = 1,
                       alternativa = "less") {
   hh <- h
@@ -250,6 +262,7 @@ prueba_dm <- function(pronos, referente, h, potencia = 1,
     h = hh,
     n_origenes = length(e_sarima),
     diferencia_media_perdida = mean(perdida),
+    menor_perdida = if_else(mean(perdida) < 0, "SARIMA", referente),
     estadistico = if (is.null(prueba)) NA_real_ else unname(prueba$statistic),
     p_valor = if (is.null(prueba)) NA_real_ else prueba$p.value,
     alternativa = alternativa,
@@ -266,32 +279,47 @@ tabla_dm <- function(pronos, nivel_significancia = 0.05, ...) {
     mutate(
       conclusion = case_when(
         is.na(p_valor) ~ "No se pudo calcular",
-        p_valor < nivel_significancia ~ "SARIMA mejor, distinguible del ruido",
-        TRUE ~ "Diferencia no distinguible del ruido muestral"
+        p_valor < nivel_significancia ~ "SARIMA mejor, diferencia distinguible del ruido",
+        menor_perdida == "SARIMA" ~ "SARIMA con menor error, pero no distinguible del ruido",
+        TRUE ~ "El referente tiene menor error: el SARIMA no mejora"
       )
     )
 }
 
 
-detectar_atipicos <- function(serie) {
+# ---------------------------------------------------------------------------
+# Sensibilidad
+# ---------------------------------------------------------------------------
+
+# Atipicos de la serie completa, detectados en logaritmos (la serie es
+# multiplicativa). Se usa la serie completa a proposito: la pregunta es si la
+# ventaja del SARIMA depende de unos pocos meses del periodo de PRUEBA. No entra
+# al modelo, de modo que no hay fuga de informacion. Solo se devuelven los
+# atipicos que caen en fechas pronosticadas, que son los que pueden cambiar las
+# metricas.
+detectar_atipicos <- function(serie, pronos = NULL) {
   serie <- arrange(serie, mes)
-  idx <- forecast::tsoutliers(stats::ts(serie$y, frequency = 12))$index
-  serie$mes[idx]
+  idx <- forecast::tsoutliers(stats::ts(log(serie$y), frequency = 12))$index
+  fechas <- serie$mes[idx]
+  if (!is.null(pronos)) {
+    fechas <- fechas[fechas %in% unique(pronos$fecha)]
+  }
+  fechas
 }
 
 
-analisis_sensibilidad <- function(serie, pronos_base, especificacion,
+analisis_sensibilidad <- function(serie, pronos_base, esp,
                                   largo_ventana = 72, atipicos = NULL, ...) {
   if (is.null(atipicos)) {
-    atipicos <- detectar_atipicos(serie)
+    atipicos <- detectar_atipicos(serie, pronos_base)
   }
   
-  pronos_desl <- validacion_origen_movil(serie, especificacion, ventana = "deslizante",
+  pronos_desl <- validacion_origen_movil(serie, esp, ventana = "deslizante",
                                          largo_ventana = largo_ventana,
                                          B = 0, ...)
   
   etiqueta_atip <- if (length(atipicos) == 0) {
-    "Sin atipicos (no se detectaron)"
+    "Sin atipicos (no se detectaron en el periodo de prueba)"
   } else {
     paste0("Sin atipicos (", paste(format(atipicos), collapse = ", "), ")")
   }
@@ -316,19 +344,24 @@ analisis_sensibilidad <- function(serie, pronos_base, especificacion,
 }
 
 
-ejecutar_validacion <- function(serie, especificacion, dir_salidas = "salidas",
+# ---------------------------------------------------------------------------
+# Todo junto
+# ---------------------------------------------------------------------------
+
+# `esp` es mod$especificacion, la salida de ejecutar_modelado() en 03.
+ejecutar_validacion <- function(serie, esp, dir_salidas = "salidas",
                                 n_inicio = 115, h_max = 3,
                                 B = 1000, semilla = 20261120,
                                 largo_ventana = 72, atipicos = NULL) {
   dir.create(dir_salidas, showWarnings = FALSE, recursive = TRUE)
   
-  pronos <- validacion_origen_movil(serie, especificacion, n_inicio, h_max,
+  pronos <- validacion_origen_movil(serie, esp, n_inicio, h_max,
                                     ventana = "creciente", B = B,
                                     semilla = semilla)
   metricas <- metricas_por_horizonte(pronos)
   cobertura <- cobertura_por_horizonte(pronos)
   dm <- tabla_dm(pronos)
-  sens <- analisis_sensibilidad(serie, pronos, especificacion,
+  sens <- analisis_sensibilidad(serie, pronos, esp,
                                 largo_ventana = largo_ventana,
                                 atipicos = atipicos, n_inicio = n_inicio,
                                 h_max = h_max, semilla = semilla)
@@ -345,6 +378,7 @@ ejecutar_validacion <- function(serie, especificacion, dir_salidas = "salidas",
   message("Validacion terminada. Resultados en ", normalizePath(dir_salidas))
   
   invisible(list(
+    modelo = describir_especificacion(esp),
     pronos = pronos, metricas = metricas, cobertura = cobertura,
     diebold_mariano = dm, sensibilidad = sens$tabla,
     atipicos = sens$atipicos, figura = figura
