@@ -18,7 +18,6 @@ ST6Q98-trabajo-final/
 ├── informe/
 │   ├── trabajo_final.qmd   Informe en Quarto (fuente)
 │   └── trabajo_final.html  Informe renderizado
-├── documento/              Versión en LaTeX del trabajo escrito (main.tex y sus figuras)
 ├── salidas/
 │   ├── figuras/            Figuras generadas por el código (PNG)
 │   └── tablas/             Tablas (CSV), pronósticos de la validación (RDS) y protocolo
