@@ -65,3 +65,28 @@ verificar_particion <- function(serie, fin = FIN_ENTRENAMIENTO, h_max = 3,
   }
   invisible(n_origenes)
 }
+
+# guardar_serie_procesada()
+# Valida la serie y la guarda en datos/procesados/ con la transformación
+# adoptada en el OE1 (logaritmo) y el tramo al que pertenece cada mes.
+# Recibe: serie (tsibble con columnas mes e y), fin del tramo de entrenamiento
+#         y ruta del archivo de salida.
+# Devuelve: la tabla guardada (de forma invisible).
+guardar_serie_procesada <- function(serie, fin = FIN_ENTRENAMIENTO,
+                                    ruta = here::here("datos", "procesados",
+                                                      "serie-procesada.csv")) {
+  validar_serie(serie)
+  dir.create(dirname(ruta), showWarnings = FALSE, recursive = TRUE)
+  
+  tabla <- tibble::as_tibble(serie) |>
+    dplyr::transmute(
+      fecha        = as.Date(mes),
+      viajes_miles = y,
+      log_viajes   = log(y),
+      tramo        = dplyr::if_else(mes <= fin, "entrenamiento", "prueba")
+    )
+  
+  readr::write_csv(tabla, ruta)
+  message("Serie procesada guardada en ", ruta, " (", nrow(tabla), " meses)")
+  invisible(tabla)
+}
