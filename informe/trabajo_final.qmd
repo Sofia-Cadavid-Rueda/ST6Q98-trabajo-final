@@ -799,7 +799,6 @@ tibble::tibble(
 ```{r}
 #| label: guardar-figuras-oe1
 #| include: false
-# Guarda las figuras del OE1 en salidas/figuras para el documento en LaTeX
 # (las del OE2 y la validación las guardan R/03-modelos.R y R/04-validacion.R).
 dir_fig <- here::here("salidas", "figuras")
 dir.create(dir_fig, showWarnings = FALSE, recursive = TRUE)

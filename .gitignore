@@ -53,13 +53,4 @@ rsconnect/
 informe/*_files/
 informe/*_cache/
 
-# Archivos auxiliares de LaTeX
-documento/*.aux
-documento/*.log
-documento/*.out
-documento/*.toc
-documento/*.bbl
-documento/*.blg
-documento/*.synctex.gz
-documento/*.fls
-documento/*.fdb_latexmk
+
