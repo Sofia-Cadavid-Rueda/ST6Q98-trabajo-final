@@ -13,9 +13,23 @@ execute:
   warning: false
   message: false
 ---
+
+```{r}
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
+  library(patchwork)
+  library(knitr)
+  library(tsibble)
+  library(fable)
+  library(fabletools)
+})
+```
+
 ```{r}
 #| label: setup
-# Rutas relativas a la raiz del proyecto (here). Solo se usan los scripts 01 y 02 del repositorio.
+# Rutas relativas a la raiz del proyecto (here). Los scripts 03 y 04 se cargan en el chunk modelos-validacion.
 suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
@@ -36,6 +50,24 @@ fm <- function(x, d = 2) format(round(x, d), nsmall = d, decimal.mark = ",")
 serie         <- cargar_serie()
 entrenamiento <- tramo_entrenamiento(serie, FIN_ENTRENAMIENTO)
 n_ent         <- nrow(entrenamiento) 
+```
+
+```{r}
+#| label: modelos-validacion
+#| cache: true
+#| cache.extra: !expr tools::md5sum(here::here(c("R/01-descarga.R", "R/02-limpieza.R", "R/03-modelos.R", "R/04-validacion.R", "datos/crudos/ST6Q98-serie-3.csv")))
+# OE2 (03-modelos.R) y validacion (04-validacion.R). Se cargan en un entorno
+# aparte, `mods`, porque 03 tiene una funcion prueba_efectos_mensuales() distinta
+# de la que define este documento en el paso 5; asi ninguna pisa a la otra.
+# Con cache: se recalcula solo si cambian este chunk, los scripts o los datos.
+mods <- new.env(parent = globalenv())
+sys.source(here::here("R", "03-modelos.R"), envir = mods)
+sys.source(here::here("R", "04-validacion.R"), envir = mods)
+
+mod <- mods$ejecutar_modelado(serie, dir_salidas = here::here("salidas"),
+                              fin = FIN_ENTRENAMIENTO, lambda = 0)
+val <- mods$ejecutar_validacion(serie, mod$especificacion,
+                                dir_salidas = here::here("salidas"))
 ```
 
 ```{r}
@@ -167,6 +199,8 @@ graficar_perfil_boxcox <- function(pb, lambda_guerrero = NULL) {
   p
 }
 ```
+
+# Solución del problema
 
 Todas las decisiones de esta sección usan **solo el tramo de entrenamiento**
 (`r format(min(as.Date(entrenamiento$mes)), "%m/%Y")` a
@@ -765,8 +799,555 @@ tibble::tibble(
 ) |>
   kable(align = "lll")
 ```
-   
- 
 
 
+## OE2. Selección, estimación y diagnóstico del SARIMA
+
+
+### Candidatos y protocolo de especificación
+
+```{r}
+#| label: oe2-candidatos
+cand <- mod$candidatos
+modelo_elegido <- mods$describir_especificacion(mod$especificacion)
+
+n_cand     <- nrow(cand)
+n_estim    <- sum(cand$estimado)
+n_validos  <- sum(cand$estimado & cand$residuos_blancos & !cand$ma_casi_no_invertible, na.rm = TRUE)
+fila_eleg  <- cand |> filter(modelo == modelo_elegido)
+n_cerca    <- sum(cand$delta_AICc < 2, na.rm = TRUE)   # modelos a menos de 2 de AICc del mejor
+pos_eleg   <- which(cand$modelo == modelo_elegido)      # puesto del elegido en el orden por AICc
+```
+
+```{r}
+#| label: tbl-candidatos
+#| tbl-cap: "Candidatos SARIMA ordenados por AICc: los diez primeros y el elegido. Todos se estimaron por máxima verosimilitud sobre el tramo de entrenamiento (enero de 2014 a julio de 2023), con logaritmo, $d = D = 0$ y tendencia lineal. Ljung-Box con 24 rezagos. La raíz MA mínima es el menor módulo de las raíces del polinomio MA (— si no hay parte MA); se descarta el candidato si es menor que 1,01."
+cand |>
+  filter(estimado) |>
+  mutate(Puesto = row_number()) |>
+  filter(Puesto <= 10 | modelo == modelo_elegido) |>
+  transmute(
+    Puesto,
+    Modelo = sub(" \\+ .*", "", modelo),
+    `$k$` = n_parametros,
+    `Log-verosimilitud` = fm(log_verosimilitud, 1),
+    AICc = fm(AICc, 1),
+    `$\\Delta$AICc` = fm(delta_AICc, 1),
+    `p Ljung-Box` = fm(ljung_box_p, 3),
+    `Raíz MA mínima` = if_else(is.finite(raiz_ma_min), fm(raiz_ma_min, 3), "—"),
+    Motivo = case_when(
+      ma_casi_no_invertible ~ "MA casi no invertible",
+      !residuos_blancos     ~ "Residuos autocorrelados",
+      TRUE                  ~ "Cumple"
+    ),
+    Elegido = if_else(modelo == modelo_elegido, "✔", "")
+  ) |>
+  kable(align = "clccccccll")
+```
+
+Revisando la tabla nos quedamos con el modelo $\text{SARIMA}(0, 0, 0) \times (0, 0, 1)_{12}$ con tendencia, es decir, una tendencia lineal en log, que es equivalente a un crecimiento porcentual constante, más un MA estacional de orden 1. Aunque quedó en el puesto 13 según el AICc, los modelos de los puestos anteriores tienen una raíz MA de módulo 1,000, lo que significa que la estimación queda en el borde de la región de invertibilidad. Esto implica que no se pueden recuperar las innovaciones a partir de los datos, que es lo que se usa para pronosticar.
+
+### Coeficientes estimados
+
+```{r}
+#| label: oe2-coeficientes
+coef_tab <- mod$coeficientes
+g_aj     <- glance(mod$ajuste)
+
+fila_tend  <- coef_tab |> filter(grepl("trend", termino))
+fila_sma   <- coef_tab |> filter(termino == "sma1")
+
+b_tend       <- fila_tend$estimacion
+crec_mensual <- 100 * (exp(b_tend) - 1)          # % de crecimiento por mes
+crec_anual   <- 100 * (exp(12 * b_tend) - 1)     # % de crecimiento por año
+theta_12     <- fila_sma$estimacion
+raiz_ma_eleg <- abs(theta_12)^(-1 / 12)          # módulo de las raíces de 1 + Theta B^12
+sigma_res    <- sqrt(g_aj$sigma2)                # desv. estándar de las innovaciones (escala log)
+```
+
+
+```{r}
+#| label: tbl-coeficientes
+#| tbl-cap: "Coeficientes del modelo elegido, estimados por máxima verosimilitud sobre el tramo de entrenamiento en escala logarítmica. IC del 95 % de Wald: estimación ± 1,96 errores estándar."
+coef_tab |>
+  mutate(
+    Parámetro = case_when(
+      grepl("trend", termino)                ~ "Pendiente de la tendencia, $\\beta_1$",
+      termino %in% c("constant", "intercept") ~ "Intercepto, $\\beta_0$",
+      termino == "sma1"                      ~ "MA estacional, $\\Theta_1$",
+      TRUE                                   ~ termino
+    )
+  ) |>
+  transmute(
+    Parámetro,
+    `Estimación`     = fm(estimacion, 4),
+    `Error estándar` = fm(error_estandar, 4),
+    `$z$`            = fm(estadistico_z, 2),
+    `Valor p`        = vapply(p_valor, fp, ""),
+    `IC 95 %`        = sprintf("[%s; %s]", fm(ic95_inferior, 4), fm(ic95_superior, 4))
+  ) |>
+  kable(align = "lccccc")
+```
+
+El modelo captura el crecimiento de la empresa de movilidad, dado que $\beta_1 = 0{,}0121$, lo que equivale a un crecimiento de $\exp(0{,}0121) - 1 \approx 1{,}2\,\%$ por mes (cerca de 15,6 % por año). Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, $\beta_0 = 4{,}3754$, es el nivel de partida de la recta: $\exp(4{,}375) \approx 79$ mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, $\Theta_1 = -0{,}172$, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que $|\Theta_1| < 1$ y su raíz MA tiene módulo 1,158.
+
+
+### Diagnóstico de residuos
+
+```{r}
+#| label: oe2-diagnostico
+diag_tab <- mod$diagnostico
+p_diag   <- setNames(diag_tab$p_valor, diag_tab$prueba)
+
+p_lb12 <- p_diag[["Ljung-Box (12 rezagos)"]]
+p_lb24 <- p_diag[["Ljung-Box (24 rezagos)"]]
+p_ml   <- p_diag[["McLeod-Li (12 rezagos)"]]
+p_sw   <- p_diag[["Shapiro-Wilk"]]
+p_jb   <- p_diag[["Jarque-Bera"]]
+
+todos_pasan <- all(diag_tab$p_valor >= 0.05)
+n_fuera_3sd <- nrow(mod$atipicos)   # residuos más allá de ±3 desviaciones estándar
+```
+
+```{r}
+#| label: fig-residuos
+#| fig-cap: "Diagnóstico de los residuos del modelo elegido, en escala logarítmica, sobre el tramo de entrenamiento: residuos en el tiempo (líneas punteadas en ±3 desviaciones estándar), ACF hasta el rezago 36, histograma con la densidad normal de igual varianza y gráfico QQ normal."
+#| fig-width: 9
+#| fig-height: 6
+mod$figuras$residuos
+```
+
+```{r}
+#| label: tbl-diagnostico
+#| tbl-cap: "Pruebas sobre los residuos del modelo elegido. En Ljung-Box los grados de libertad descuentan el parámetro MA estimado; McLeod-Li aplica el mismo estadístico a los residuos al cuadrado. Nivel de significancia del 5 %."
+diag_tab |>
+  transmute(
+    Prueba = prueba,
+    `Hipótesis nula` = supuesto,
+    Estadístico = fm(estadistico, 3),
+    gl = if_else(is.na(gl), "—", as.character(gl)),
+    `Valor p` = fm(p_valor, 3),
+    Conclusión = conclusion
+  ) |>
+  kable(align = "llcccl")
+```
+
+La prueba Ljung-Box no rechaza al 5 % la incorrelación de los residuos (p = 0,072 a 12 rezagos y p = 0,281 a 24), así que el modelo captura la estructura de autocorrelación, aunque a 12 rezagos el valor p queda cerca del límite. Sin embargo, en la ACF de los residuos sobresale un rezago alrededor del 32; con 36 rezagos y una banda al 95 % se esperan cerca de dos salidas solo por azar, de modo que un rezago aislado no es evidencia de estructura. El modelo no muestra heterocedasticidad condicional, ya que la prueba McLeod-Li no rechaza (p = 0,246). No se rechaza la normalidad de los residuos: el gráfico Q-Q se ajusta a la recta y las pruebas Shapiro-Wilk (p = 0,251) y Jarque-Bera (p = 0,343) no rechazan. Esto respalda el supuesto de normalidad de los intervalos gaussianos del pronóstico.
+
+### Atípicos
+
+```{r}
+#| label: oe2-atipicos
+# Detector 1: residuos del modelo con |residuo estandarizado| > 3
+res_todos <- augment(mod$ajuste) |>
+  as_tibble() |>
+  transmute(mes, y, z_res = .innov / sd(.innov, na.rm = TRUE))
+atip_res <- res_todos |> filter(abs(z_res) > 3)
+
+# Detector 2: forecast::tsoutliers sobre el log del entrenamiento
+#   (descompone la serie y marca los puntos lejos de la parte sistemática)
+z_log   <- stats::ts(log(entrenamiento$y), frequency = 12, start = c(2014, 1))
+to      <- forecast::tsoutliers(z_log)
+atip_to <- tibble::tibble(mes = entrenamiento$mes[to$index],
+                          y_reemplazo = exp(to$replacements))
+
+meses_atip <- sort(unique(c(atip_res$mes, atip_to$mes)))
+n_atip     <- length(meses_atip)
+
+# Influencia: modelo con un pulso por atípico (1 en ese mes, 0 en los demás)
+if (n_atip > 0) {
+  ent_int <- entrenamiento
+  pulsos  <- paste0("pulso_", seq_len(n_atip))
+  for (k in seq_len(n_atip)) ent_int[[pulsos[k]]] <- as.numeric(ent_int$mes == meses_atip[k])
+
+  f_base <- mods$formula_sarima(mod$especificacion, 0)
+  f_int  <- as.formula(paste(paste(deparse(f_base), collapse = ""), "+",
+                             paste(pulsos, collapse = " + ")))
+  aj_int <- model(ent_int, sarima = ARIMA(!!f_int, method = "ML"))
+
+  coef_sin <- tidy(mod$ajuste) |> select(term, sin = estimate, p_sin = p.value)
+  coef_con <- tidy(aj_int)     |> select(term, con = estimate, p_con = p.value)
+  comp_atip <- full_join(coef_sin, coef_con, by = "term")
+
+  aicc_sin <- glance(mod$ajuste)$AICc
+  aicc_con <- glance(aj_int)$AICc
+  cambio_b1    <- 100 * (comp_atip$con[grepl("trend", comp_atip$term)] /
+                         comp_atip$sin[grepl("trend", comp_atip$term)] - 1)
+  theta_con    <- comp_atip$con[comp_atip$term == "sma1"]
+  p_theta_con  <- comp_atip$p_con[comp_atip$term == "sma1"]
+}
+```
+
+
+```{r}
+#| label: tbl-atipicos-efecto
+#| tbl-cap: "Coeficientes del modelo elegido sin y con una variable de pulso por cada mes atípico, estimados sobre el mismo tramo de entrenamiento."
+if (n_atip > 0) {
+  comp_atip |>
+    mutate(Parámetro = case_when(
+      grepl("trend", term)                 ~ "Pendiente, $\\beta_1$",
+      term %in% c("constant", "intercept") ~ "Intercepto, $\\beta_0$",
+      term == "sma1"                       ~ "MA estacional, $\\Theta_1$",
+      grepl("pulso", term)                 ~ paste("Pulso", format(meses_atip[as.integer(sub("pulso_", "", term))])),
+      TRUE ~ term)) |>
+    transmute(
+      Parámetro,
+      `Sin pulsos` = if_else(is.na(sin), "—", fm(sin, 4)),
+      `p (sin)`    = if_else(is.na(p_sin), "—", vapply(p_sin, fp, "")),
+      `Con pulsos` = fm(con, 4),
+      `p (con)`    = vapply(p_con, fp, "")
+    ) |>
+    bind_rows(tibble::tibble(Parámetro = "AICc", `Sin pulsos` = fm(aicc_sin, 1), `p (sin)` = "",
+                             `Con pulsos` = fm(aicc_con, 1), `p (con)` = "")) |>
+    kable(align = "lcccc")
+}
+```
+
+
+```{r}
+#| label: tbl-atipicos
+#| tbl-cap: "Los cinco meses del tramo de entrenamiento con mayor residuo estandarizado en valor absoluto. Se considera atípico un mes con residuo mayor que 3 en valor absoluto o marcado por `tsoutliers` sobre el logaritmo de la serie. Viajes en miles."
+res_todos |>
+  filter(!is.na(z_res)) |>
+  arrange(desc(abs(z_res))) |>
+  slice_head(n = 5) |>
+  transmute(
+    Mes = format(mes),
+    `Viajes observados` = fm(y, 1),
+    `Residuo estandarizado` = fm(z_res, 2),
+    `¿Atípico?` = if_else(mes %in% meses_atip, "Sí", "No")
+  ) |>
+  kable(align = "lccc")
+```
+
+Al no detectar ningún valor atípico, significa que ningún mes del entrnamiento (enero-2014 a julio-2023) se aleja lo sufiente del modelo.
+
+
+**Decisión:** no se incluyen intervecione, el modelo queda como está. 
+
+### Pronóstico a tres meses: intervalo gaussiano frente a bootstrap
+
+```{r}
+#| label: oe2-pronostico
+pron <- mod$pronostico |>
+  mutate(tipo = factor(tipo, levels = c("parametrico", "bootstrap"),
+                       labels = c("Gaussiano", "Bootstrap")))
+
+# Comparación de bandas por horizonte: bootstrap / gaussiano
+comp_bandas <- pron |>
+  select(h, fecha, tipo, media, u80, u95, ancho80, ancho95) |>
+  tidyr::pivot_wider(names_from = tipo, values_from = c(media, u80, u95, ancho80, ancho95)) |>
+  mutate(
+    razon_ancho80 = ancho80_Bootstrap / ancho80_Gaussiano,
+    razon_ancho95 = ancho95_Bootstrap / ancho95_Gaussiano,
+    dif_u95       = u95_Bootstrap - u95_Gaussiano          # miles de viajes
+  )
+
+fin_muestra   <- format(max(serie$mes))
+meses_pron    <- format(unique(pron$fecha))
+pron_gauss    <- pron |> filter(tipo == "Gaussiano")
+razon95_rango <- range(comp_bandas$razon_ancho95)
+dif_u95_max   <- max(abs(comp_bandas$dif_u95))
+```
+
+```{r}
+#| label: fig-pronostico
+#| fig-cap: "Pronóstico de los viajes completados (miles) a uno, dos y tres meses, con el modelo elegido reestimado con toda la muestra (enero de 2014 a diciembre de 2025). Bandas al 80 % (más oscura) y al 95 % (más clara); a la izquierda, intervalo gaussiano; a la derecha, bootstrap de residuos con 1000 trayectorias. En gris, los últimos 36 meses observados."
+#| fig-width: 9
+#| fig-height: 4.5
+mod$figuras$pronostico
+```
+
+```{r}
+#| label: tbl-pronostico
+#| tbl-cap: "Pronóstico puntual e intervalos al 80 % y al 95 %, en miles de viajes, por horizonte y tipo de intervalo. El pronóstico puntual es la media en la escala original (corregida por sesgo al deshacer el logaritmo)."
+pron |>
+  arrange(h, tipo) |>
+  transmute(
+    Mes = format(fecha),
+    `$h$` = h,
+    Intervalo = as.character(tipo),
+    `Pronóstico` = fm(media, 1),
+    `IC 80 %` = sprintf("[%s; %s]", fm(l80, 1), fm(u80, 1)),
+    `IC 95 %` = sprintf("[%s; %s]", fm(l95, 1), fm(u95, 1)),
+    `Ancho 95 %` = fm(ancho95, 1)
+  ) |>
+  kable(align = "lclcccc")
+```
+
+```{r}
+#| label: tbl-comparacion-bandas
+#| tbl-cap: "Comparación de las bandas por horizonte: razón de anchos (bootstrap / gaussiano; un valor mayor que 1 indica que el bootstrap es más ancho) y diferencia entre los límites superiores al 95 %, en miles de viajes."
+comp_bandas |>
+  transmute(
+    Mes = format(fecha),
+    `$h$` = h,
+    `Razón de anchos 80 %` = fm(razon_ancho80, 3),
+    `Razón de anchos 95 %` = fm(razon_ancho95, 3),
+    `Diferencia del límite superior 95 %` = fm(dif_u95, 1)
+  ) |>
+  kable(align = "lcccc")
+```
+
+Se observa que ambos métodos, el intervalo gaussiano y el intervalo por bootstrap, dan resultados muy parecidos para cada mes del pronóstico: los pronósticos puntuales difieren en menos de 1 mil viajes y la razón de anchos al 95 % está entre 0,94 y 0,98. El bootstrap es ligeramente más estrecho, con un límite superior al 95 % entre 3 y 5 mil viajes por debajo del gaussiano. Esto es coherente con el diagnóstico de los residuos, donde no se rechazaron la normalidad ni la incorrelación.
+
+
+
+# Validación
+
+Dada la información de la validación de origen móvil, la prueba de Diebold y Mariano y el análisis de sensibilidad, el método que gana es el modelo SARIMA frente a los métodos naive estacional y Holt-Winters multiplicativo en los horizontes 1, 2 y 3, que es lo que le interesa a la gerencia de operaciones de la plataforma de movilidad para pronosticar la cantidad de viajes. Frente al naive estacional, que es la práctica actual, el SARIMA reduce el MASE en cerca de 74 % y la diferencia se distingue del ruido muestral en los tres horizontes. A pesar de que en la prueba de Diebold y Mariano la diferencia entre Holt-Winters y el SARIMA no se distingue del ruido muestral, el SARIMA presenta menor MASE (entre 15 % y 21 % menos); sin embargo, esta ventaja se invierte en el último año de orígenes, por lo que el resultado frente a Holt-Winters es frágil. Los intervalos bilaterales del SARIMA son más estrechos de lo prometido, pero su límite superior, que es el que usa la gerencia para decidir cuántos conductores capacitar, es compatible con su nivel nominal en los tres horizontes.
+
+## Protocolo de la validación
+
+
+```{r}
+#| label: val-protocolo
+orig <- val$pronos |>
+  distinct(origen, fecha_origen) |>
+  arrange(origen)
+
+n_orig     <- nrow(orig)                              # número de orígenes
+orig_ini   <- format(min(orig$fecha_origen))          # primer origen
+orig_fin   <- format(max(orig$fecha_origen))          # último origen
+n_ent_ini  <- min(orig$origen)                        # meses del primer entrenamiento
+n_ent_fin  <- max(orig$origen)                        # meses del último entrenamiento
+h_max_val  <- max(val$pronos$h)                       # horizonte máximo
+obj_ini    <- format(min(val$pronos$fecha))           # primer mes pronosticado
+obj_fin    <- format(max(val$pronos$fecha))           # último mes pronosticado
+lambda_val <- unique(val$pronos$lambda)               # lambda usado (debe ser 0 en todos)
+B_boot     <- 1000
+semilla    <- 20261120
+```
+
+En cada uno de los 27 orígenes se estiman los tres métodos con los datos hasta ese mes (ventana creciente), se pronostica a 1, 2 y 3 meses, se guarda el error y se avanza un mes más. Con estos errores se calculan el MASE, el RMSE, la cobertura empírica y la prueba de Diebold-Mariano. El primer origen es julio de 2023: se estima con los datos de enero de 2014 a julio de 2023 para pronosticar agosto, septiembre y octubre de 2023. El último origen, el 27.°, es septiembre de 2025: se estima con los datos de enero de 2014 a septiembre de 2025 para pronosticar octubre, noviembre y diciembre de 2025. Los orígenes son comunes a los tres métodos, de modo que sus métricas son comparables.
+
+Esto con el fin de comparar el modelo SARIMA elegido en el OE2 con los métodos Holt-Winters multiplicativo y naive estacional. La especificación del SARIMA se fijó en el OE2 usando solo el entrenamiento y no se modificó al ver los datos de prueba; en cada origen solo se reestiman sus coeficientes, con $\lambda = 0$ fijo. Además de los intervalos gaussianos, para el SARIMA se construyen intervalos por bootstrap de residuos con 1000 trayectorias y una semilla fija, para que los resultados sean reproducibles.
+
+## OE3. Precisión fuera de muestra
+
+### Validación de origen móvil: MASE y RMSE por horizonte
+
+```{r}
+#| label: val-metricas
+met <- val$metricas |> mutate(modelo = as.character(modelo))
+
+met_w <- met |>
+  select(h, modelo, MASE, RMSE) |>
+  pivot_wider(names_from = modelo, values_from = c(MASE, RMSE)) |>
+  mutate(
+    razon_naive = MASE_sarima / MASE_naive_estacional,
+    razon_hw    = MASE_sarima / MASE_holt_winters
+  )
+
+mejor_por_h <- met |>
+  group_by(h) |>
+  slice_min(MASE, n = 1) |>
+  ungroup() |>
+  mutate(nombre = mods$ETIQUETAS_MODELOS[modelo])
+
+mase_sar   <- met_w$MASE_sarima              # MASE del SARIMA en h = 1, 2, 3
+mase_hw    <- met_w$MASE_holt_winters
+mase_naive <- met_w$MASE_naive_estacional
+rmse_sar   <- met_w$RMSE_sarima              # en miles de viajes
+mejora_naive <- 100 * (1 - met_w$razon_naive)   # % de mejora del SARIMA sobre el naive
+mejora_hw    <- 100 * (1 - met_w$razon_hw)      # % de mejora del SARIMA sobre Holt-Winters
+```
+
+```{r}
+#| label: tbl-metricas
+#| tbl-cap: "Error de pronóstico fuera de muestra por horizonte, sobre los 27 orígenes comunes (julio de 2023 a septiembre de 2025). MASE con el escalador del entrenamiento de cada origen; RMSE en miles de viajes. Las dos últimas columnas son la razón entre el MASE del SARIMA y el del referente (menor que 1: el SARIMA se equivoca menos)."
+met_w |>
+  transmute(
+    `$h$` = h,
+    `MASE SARIMA` = fm(MASE_sarima, 3),
+    `MASE Holt-Winters` = fm(MASE_holt_winters, 3),
+    `MASE naive est.` = fm(MASE_naive_estacional, 3),
+    `RMSE SARIMA` = fm(RMSE_sarima, 1),
+    `RMSE Holt-Winters` = fm(RMSE_holt_winters, 1),
+    `RMSE naive est.` = fm(RMSE_naive_estacional, 1),
+    `SARIMA / naive` = fm(razon_naive, 3),
+    `SARIMA / HW` = fm(razon_hw, 3)
+  ) |>
+  kable(align = "cccccccccc")
+```
+
+```{r}
+#| label: fig-curva-error
+#| fig-cap: "Curva de error: MASE por horizonte de los tres métodos sobre los 27 orígenes comunes. La línea punteada (MASE = 1) es el error del naive estacional dentro del entrenamiento, no fuera de muestra."
+#| fig-width: 7
+#| fig-height: 4.5
+val$figura
+```
+
+Se observa en el gráfico (curva de error del MASE) que el modelo SARIMA tiene un MASE menor en comparación con los métodos naive estacional y Holt-Winters multiplicativo en los tres horizontes, y las curvas no se cruzan. Además, para el modelo SARIMA el MASE es casi constante en los tres horizontes (de 0,466 a 0,485), mientras que para el naive estacional el MASE aumenta a medida que sube el horizonte (de 1,753 a 1,913). Holt-Winters también crece con el horizonte (de 0,551 a 0,612), más que el SARIMA, de modo que la ventaja del SARIMA sobre Holt-Winters aumenta con el horizonte.
+
+Este comportamiento lo confirma la tabla, que evidencia los valores para cada método. El SARIMA compite bien frente a los demás métodos, ya que su error es menor tanto en MASE como en RMSE: a tres meses se equivoca en promedio 17,6 mil viajes, frente a 19,7 mil de Holt-Winters y 57,6 mil del naive estacional. El MASE del naive estacional es mayor que 1 porque la serie crece cerca de 15 % al año y el naive repite el valor de doce meses atrás, por lo que se queda corto sistemáticamente. El MASE del SARIMA, entre 0,47 y 0,49, está dentro del rango de 0,4 a 0,9 que la literatura revisada hace esperar en series mensuales de demanda de transporte.
+
+### Prueba de Diebold y Mariano
+
+```{r}
+#| label: val-dm
+dm <- val$diebold_mariano |>
+  mutate(nombre_ref = mods$ETIQUETAS_MODELOS[referente])
+
+p_dm_naive <- dm |> filter(referente == "naive_estacional") |> arrange(h) |> pull(p_valor)
+p_dm_hw    <- dm |> filter(referente == "holt_winters")     |> arrange(h) |> pull(p_valor)
+d_dm_hw    <- dm |> filter(referente == "holt_winters")     |> arrange(h) |> pull(diferencia_media_perdida)
+n_rechaza  <- sum(dm$p_valor < 0.05, na.rm = TRUE)          # de 6 comparaciones
+```
+
+```{r}
+#| label: tbl-diebold-mariano
+#| tbl-cap: "Prueba de Diebold y Mariano del SARIMA frente a cada referente, por horizonte, sobre los 27 orígenes comunes. La pérdida es el error absoluto escalado, de modo que la diferencia media es el MASE del SARIMA menos el del referente (negativa: el SARIMA se equivoca menos). $H_0$: igual precisión; $H_1$: el SARIMA es más preciso (unilateral). Estadístico corregido por horizonte y por muestra pequeña (Harvey, Leybourne y Newbold, 1997)."
+dm |>
+  arrange(referente, h) |>
+  transmute(
+    Referente = nombre_ref,
+    `$h$` = h,
+    `Diferencia de MASE` = fm(diferencia_media_perdida, 3),
+    `Estadístico` = fm(estadistico, 2),
+    `Valor p` = vapply(p_valor, fp, ""),
+    `Conclusión` = conclusion
+  ) |>
+  kable(align = "lcccl")
+```
+
+En la tabla 15 se muestra el resultado de cada uno de los contrastes del SARIMA frente a los métodos Holt-Winters multiplicativo y naive estacional para cada horizonte (1, 2 y 3). Frente al naive estacional se rechaza $H_0: E(d_o) = 0$ con un nivel de significancia del 5 % en los tres horizontes (p ≤ 0,01), es decir, el modelo SARIMA es más preciso y la diferencia se distingue del ruido muestral. Además, la diferencia del MASE, $\bar d$, se hace cada vez más negativa (−1,287, −1,346 y −1,428), lo que indica que la ventaja del SARIMA sobre el naive estacional crece con el horizonte.
+
+En cambio, como se observó en la curva de error, la diferencia entre Holt-Winters multiplicativo y el SARIMA es más pequeña (entre −0,086 y −0,127). A pesar de que el SARIMA tiene menor error en los tres horizontes, no se rechaza $H_0$ (p = 0,087, 0,072 y 0,132), de modo que la diferencia no se distingue del ruido muestral. Con 27 orígenes la prueba tiene poca potencia, por lo que no rechazar $H_0$ no es evidencia de que ambos métodos sean igual de precisos: solo indica que con esta muestra no es posible distinguir la ventaja observada del azar. El estadístico se corrigió por el solapamiento de los pronósticos a varios pasos (argumento $h$), y la prueba es aplicable porque el SARIMA no anida a ninguno de los dos referentes.
+
+### Análisis de sensibilidad
+
+```{r}
+#| label: val-sensibilidad
+pr <- val$pronos
+
+# Calcula MASE por horizonte para un subconjunto de pronósticos
+fila_sens <- function(p, etiqueta, excluir = NULL) {
+  mods$metricas_por_horizonte(p, excluir_fechas = excluir) |>
+    mutate(modelo = as.character(modelo)) |>
+    select(h, modelo, MASE, n_origenes) |>
+    pivot_wider(names_from = modelo, values_from = MASE) |>
+    mutate(configuracion = etiqueta, .before = 1)
+}
+
+# 1. Caso base y ventana deslizante (ya calculados en la validación)
+base_desl <- val$sensibilidad |>
+  filter(!grepl("^Sin at", configuracion)) |>
+  select(configuracion, h, n_origenes, sarima, holt_winters, naive_estacional)
+
+# 2. Atípicos detectados por tsoutliers en el periodo de prueba
+atip_prueba   <- val$atipicos
+n_atip_prueba <- length(atip_prueba)
+
+# 3. Los 3 meses pronosticados con mayor error absoluto escalado del SARIMA
+peores_meses <- pr |>
+  filter(tipo == "parametrico", modelo == "sarima") |>
+  group_by(fecha) |>
+  summarise(e_max = max(abs(error_escalado)), .groups = "drop") |>
+  slice_max(e_max, n = 3) |>
+  pull(fecha)
+txt_peores <- paste(format(sort(peores_meses)), collapse = ", ")
+
+# 4. Subperiodos: primeros 14 orígenes y últimos 13
+orig_corte <- sort(unique(pr$origen))[14]
+txt_sub1 <- paste(format(min(pr$fecha_origen)), "a", format(pr$fecha_origen[pr$origen == orig_corte][1]))
+txt_sub2 <- paste(format(pr$fecha_origen[pr$origen == orig_corte + 1][1]), "a", format(max(pr$fecha_origen)))
+
+sens <- bind_rows(
+  base_desl,
+  fila_sens(pr, paste0("Sin los 3 meses de mayor error (", txt_peores, ")"), excluir = peores_meses),
+  fila_sens(filter(pr, origen <= orig_corte), paste0("Subperiodo 1: orígenes ", txt_sub1)),
+  fila_sens(filter(pr, origen >  orig_corte), paste0("Subperiodo 2: orígenes ", txt_sub2))
+) |>
+  mutate(
+    razon_vs_naive = sarima / naive_estacional,
+    razon_vs_hw    = sarima / holt_winters,
+    sarima_gana_a_ambos = sarima < naive_estacional & sarima < holt_winters
+  )
+
+gana_siempre <- all(sens$sarima_gana_a_ambos)
+rango_hw     <- range(sens$razon_vs_hw)
+rango_naive  <- range(sens$razon_vs_naive)
+```
+
+```{r}
+#| label: tbl-sensibilidad
+#| tbl-cap: "MASE por horizonte bajo cinco configuraciones: caso base (ventana creciente, 27 orígenes), ventana deslizante de 72 meses, caso base sin los tres meses pronosticados con mayor error del SARIMA, y los dos subperiodos de orígenes. El escalador del MASE es el mismo en todas las configuraciones. Las razones menores que 1 indican que el SARIMA se equivoca menos que el referente."
+sens |>
+  transmute(
+    `Configuración` = configuracion,
+    `$h$` = h,
+    `Pronósticos evaluados` = n_origenes,
+    `MASE SARIMA` = fm(sarima, 3),
+    `MASE Holt-Winters` = fm(holt_winters, 3),
+    `MASE naive est.` = fm(naive_estacional, 3),
+    `SARIMA / naive` = fm(razon_vs_naive, 3),
+    `SARIMA / HW` = fm(razon_vs_hw, 3),
+    `¿SARIMA gana a ambos?` = if_else(sarima_gana_a_ambos, "Sí", "No")
+  ) |>
+  kable(align = "lccccccccc")
+```
+
+En esta parte se responde si el mejor modelo (SARIMA) se mantiene al cambiar de configuración. Se probaron tres dimensiones. En la ventana deslizante, cada origen solo usa los datos de los últimos 6 años (72 meses). En la exclusión de atípicos, se quitan de la evaluación los meses con valores atípicos; en nuestro caso tsoutliers no detectó ninguno en el periodo de prueba, de modo que esa configuración coincide con el caso base, y por eso se excluyeron en su lugar los 3 meses con mayor error del SARIMA (febrero, marzo y diciembre de 2025). Por último, se separaron los orígenes en dos subperiodos: julio de 2023 a agosto de 2024 y septiembre de 2024 a septiembre de 2025.
+
+Para la ventana creciente (base), la ventana deslizante y la exclusión de los 3 meses de mayor error, gana el modelo SARIMA frente a Holt-Winters multiplicativo y naive estacional: su MASE es menor en los tres horizontes. Frente al naive estacional, el SARIMA gana en todas las configuraciones, con un error entre 71 % y 78 % menor.
+
+Sin embargo, en el subperiodo 2 gana el modelo Holt-Winters multiplicativo frente al SARIMA en los tres horizontes (razón SARIMA / HW entre 1,02 y 1,08), mientras que en el subperiodo 1 el SARIMA ganaba con amplitud (razón entre 0,61 y 0,69). Esto se debe a que el SARIMA tiene una tendencia determinística que no se adapta a los cambios, en cambio Holt-Winters multiplicativo actualiza su nivel y su pendiente mes a mes, y se adapta más rápido. Además, los 3 meses de mayor error del SARIMA caen en el subperiodo 2. Aunque la diferencia no es muy grande, el resultado frente a Holt-Winters es frágil, lo que es coherente con la prueba de Diebold y Mariano, donde la diferencia entre ambos no se distinguió del ruido muestral. Los subperiodos tienen solo 13 y 14 orígenes, por lo que sus diferencias son aún más ruidosas.
+
+Por eso, el SARIMA se mantiene como el modelo para pronosticar la demanda de viajes de enero, febrero y marzo de 2026.
+
+
+
+## OE4. Cobertura empírica de los intervalos
+
+<!-- Bilateral al 80 y 95 % y límite superior al 90 y 97,5 %; gaussiano y bootstrap (SARIMA)
+     y referentes. Regla de aceptación: la banda ±1,96·sqrt(c0(1−c0)/N) del marco teórico. -->
+
+```{r}
+#| label: val-cobertura
+cob <- val$cobertura |>
+  mutate(
+    modelo = as.character(modelo),
+    serie_int = case_when(
+      modelo == "sarima" & tipo == "parametrico" ~ "SARIMA gaussiano",
+      modelo == "sarima" & tipo == "bootstrap"   ~ "SARIMA bootstrap",
+      TRUE ~ mods$ETIQUETAS_MODELOS[modelo]
+    ),
+    serie_int = factor(serie_int, levels = c("SARIMA gaussiano", "SARIMA bootstrap",
+                                             "Holt-Winters multiplicativo", "Naive estacional")),
+    celda = paste0(fm(cobertura, 2), if_else(compatible, " ✔", " ✘"))
+  )
+
+tabla_cob <- function(cl) {
+  cob |>
+    filter(clase == cl) |>
+    mutate(col = paste0("Nominal ", fm(nominal, if_else(nominal == 0.975, 3, 2)))) |>
+    select(h, serie_int, col, celda) |>
+    pivot_wider(names_from = col, values_from = celda) |>
+    arrange(h, serie_int) |>
+    rename(`$h$` = h, `Método e intervalo` = serie_int)
+}
+
+cob_sar_g  <- cob |> filter(serie_int == "SARIMA gaussiano")
+n_compat   <- sum(cob$compatible)
+n_total    <- nrow(cob)
+n_sub      <- sum(!cob$compatible & cob$diferencia < 0)    # subcobertura fuera de la banda
+sup90_sar  <- cob_sar_g |> filter(clase == "superior", nivel == 80) |> arrange(h) |> pull(cobertura)
+```
+
+```{r}
+#| label: tbl-cobertura-bilateral
+#| tbl-cap: "Cobertura empírica de los intervalos bilaterales al 80 % y al 95 % sobre los 27 orígenes comunes. ✔: compatible con el nominal según la banda $\\pm 1{,}96\\sqrt{c_0(1-c_0)/N}$ (±0,15 al 80 % y ±0,08 al 95 %); ✘: fuera de la banda."
+tabla_cob("bilateral") |> kable(align = "clcc")
+```
+
+```{r}
+#| label: tbl-cobertura-superior
+#| tbl-cap: "Cobertura empírica del límite superior: proporción de orígenes en que el valor observado quedó por debajo del límite superior del intervalo al 80 % (nominal 0,90) y al 95 % (nominal 0,975). ✔: compatible con el nominal según la banda (±0,11 y ±0,06); ✘: fuera de la banda."
+tabla_cob("superior") |> kable(align = "clcc")
+```
+
+
+Los intervalos bilaterales del SARIMA son demasiado estrechos: al 95 % cubren entre 0,81 y 0,85, por debajo de la banda de aceptación (0,87 a 1,00), y al 80 % quedan en el límite (0,63 a 0,70). El bootstrap no corrige la brecha, lo que es coherente con que los residuos no rechazaron la normalidad: la subcobertura se explica más bien porque ningún intervalo incorpora la incertidumbre de los parámetros, porque la varianza del pronóstico no crece con el horizonte y por la mayor irregularidad del periodo de prueba. En cambio, el límite superior del SARIMA es compatible con su nominal en los tres horizontes (0,81 a 0,85 frente a 0,90): si la gerencia fija los conductores con ese límite, la demanda lo supera en cerca de 1,5 de cada 10 meses. Los fallos son asimétricos, porque el valor observado cae más veces por debajo del intervalo que por encima, es decir, el modelo tiende a sobreestimar, que es el error menos costoso para la gerencia. El naive estacional es el peor calibrado: la demanda superó su límite superior al 90 % en más de la mitad de los meses. Holt-Winters tiene la mejor cobertura bilateral, pero su límite superior queda fuera de la banda a tres meses. Con 27 orígenes estas proporciones tienen un error de muestreo apreciable, por lo que diferencias de un mes (0,037) no son concluyentes.
 
