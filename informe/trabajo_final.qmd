@@ -831,6 +831,14 @@ n_validos  <- sum(cand$estimado & cand$residuos_blancos & !cand$ma_casi_no_inver
 fila_eleg  <- cand |> filter(modelo == modelo_elegido)
 n_cerca    <- sum(cand$delta_AICc < 2, na.rm = TRUE)   # modelos a menos de 2 de AICc del mejor
 pos_eleg   <- which(cand$modelo == modelo_elegido)      # puesto del elegido en el orden por AICc
+
+# Primer candidato por AICc, SARIMA(1,0,1)(0,0,1)[12]: ¿se cancelan las partes AR y MA?
+esp_top    <- mods$especificacion_sarima(p = 1, q = 1, Q = 1, tendencia = TRUE, lambda = 0)
+aj_top     <- model(entrenamiento, sarima = mods$modelo_sarima(esp_top, 0))
+coef_top   <- tidy(aj_top)
+phi1_top   <- coef_top$estimate[coef_top$term == "ar1"]
+theta1_top <- coef_top$estimate[coef_top$term == "ma1"]
+se_cancelan <- abs(phi1_top + theta1_top) < 0.15        # (1 - phi B) y (1 + theta B) casi iguales
 ```
 
 ```{r}
@@ -860,6 +868,8 @@ cand |>
 ```
 
 Revisando la tabla nos quedamos con el modelo $\text{SARIMA}(0, 0, 0) \times (0, 0, 1)_{12}$ con tendencia, es decir, una tendencia lineal en log, que es equivalente a un crecimiento porcentual constante, más un MA estacional de orden 1. Aunque quedó en el puesto 13 según el AICc, los modelos de los puestos anteriores tienen una raíz MA de módulo 1,000, lo que significa que la estimación queda en el borde de la región de invertibilidad. Esto implica que no se pueden recuperar las innovaciones a partir de los datos, que es lo que se usa para pronosticar.
+
+En el primer candidato, $\text{SARIMA}(1, 0, 1) \times (0, 0, 1)_{12}$, el coeficiente AR estimado es $\phi_1 = `r fm(phi1_top, 3)`$ y el MA es $\theta_1 = `r fm(theta1_top, 3)`$. `r if (se_cancelan) "Los factores $(1 - \\phi_1 B)$ y $(1 + \\theta_1 B)$ son casi iguales y se cancelan, de modo que esos dos parámetros no describen ninguna estructura y el modelo se reduce en la práctica a una tendencia con un MA estacional, es decir, al modelo elegido. Esto es lo usual cuando una raíz MA queda sobre el círculo unitario, y explica por qué los primeros puestos ganan en AICc sin aportar estructura real." else "Su raíz MA sobre el círculo unitario indica que la parte MA no es invertible, de modo que el modelo no puede usarse para pronosticar aunque tenga mejor AICc."` Los candidatos de los puestos 2 a 10 de la tabla comparten la misma raíz MA de módulo 1,000, y los de los puestos 11 y 12 tampoco cumplen las condiciones. Por eso la elección del puesto 13 responde a la parsimonia: es el modelo más simple que cumple las condiciones de invertibilidad y de residuos incorrelados, y no uno elegido por conveniencia.
 
 ### Coeficientes estimados
 
@@ -903,7 +913,7 @@ coef_tab |>
   kable(align = "lccccc")
 ```
 
-El modelo captura el crecimiento de la empresa de movilidad, dado que $\beta_1 = 0{,}0121$, lo que equivale a un crecimiento de $\exp(0{,}0121) - 1 \approx 1{,}2\,\%$ por mes (cerca de 15,6 % por año). Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, $\beta_0 = 4{,}3754$, es el nivel de partida de la recta: $\exp(4{,}375) \approx 79$ mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, $\Theta_1 = -0{,}172$, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que $|\Theta_1| < 1$ y su raíz MA tiene módulo 1,158.
+El modelo captura el crecimiento de la empresa de movilidad, dado que $\beta_1 = 0{,}0121$, lo que equivale a un crecimiento de $\exp(0{,}0121) - 1 \approx 1{,}2\,\%$ por mes (cerca de 15,6 % por año). Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, $\beta_0 = 4{,}3754$, es el nivel de partida de la recta: $\exp(4{,}375) \approx 79$ mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, $\Theta_1 = -0{,}172$, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que $|\Theta_1| < 1$ y su raíz MA tiene módulo 1,158. Como $\Theta_1$ no es significativo, el modelo elegido es en la práctica una tendencia determinística en logaritmo más ruido: el pronóstico depende casi por completo de la recta estimada.
 
 
 ### Diagnóstico de residuos
@@ -1108,7 +1118,7 @@ Se observa que ambos métodos, el intervalo gaussiano y el intervalo por bootstr
 
 # Validación
 
-Dada la información de la validación de origen móvil, la prueba de Diebold y Mariano y el análisis de sensibilidad, el método que gana es el modelo SARIMA frente a los métodos naive estacional y Holt-Winters multiplicativo en los horizontes 1, 2 y 3, que es lo que le interesa a la gerencia de operaciones de la plataforma de movilidad para pronosticar la cantidad de viajes. Frente al naive estacional, que es la práctica actual, el SARIMA reduce el MASE en cerca de 74 % y la diferencia se distingue del ruido muestral en los tres horizontes. A pesar de que en la prueba de Diebold y Mariano la diferencia entre Holt-Winters y el SARIMA no se distingue del ruido muestral, el SARIMA presenta menor MASE (entre 15 % y 21 % menos); sin embargo, esta ventaja se invierte en el último año de orígenes, por lo que el resultado frente a Holt-Winters es frágil. Los intervalos bilaterales del SARIMA son más estrechos de lo prometido, pero su límite superior, que es el que usa la gerencia para decidir cuántos conductores capacitar, es compatible con su nivel nominal en los tres horizontes.
+Frente al naive estacional, que es la práctica actual de la gerencia, el SARIMA gana con claridad en los tres horizontes: reduce el MASE en cerca de 74 % y la diferencia se distingue del ruido muestral según la prueba de Diebold y Mariano. Frente a Holt-Winters multiplicativo, el SARIMA tiene un MASE entre 15 % y 21 % menor, pero esa diferencia no se distingue del ruido muestral (p entre 0,07 y 0,13) y se invierte en el último año de orígenes, por lo que la ventaja es frágil y no permite afirmar que el SARIMA sea mejor que Holt-Winters. Los intervalos bilaterales del SARIMA son más estrechos de lo prometido, pero su límite superior, que es el que usa la gerencia para decidir cuántos conductores capacitar, es compatible con su nivel nominal en los tres horizontes.
 
 ## Protocolo de la validación
 
@@ -1308,7 +1318,7 @@ Para la ventana creciente (base), la ventana deslizante y la exclusión de los 3
 
 Sin embargo, en el subperiodo 2 gana el modelo Holt-Winters multiplicativo frente al SARIMA en los tres horizontes (razón SARIMA / HW entre 1,02 y 1,08), mientras que en el subperiodo 1 el SARIMA ganaba con amplitud (razón entre 0,61 y 0,69). Esto se debe a que el SARIMA tiene una tendencia determinística que no se adapta a los cambios, en cambio Holt-Winters multiplicativo actualiza su nivel y su pendiente mes a mes, y se adapta más rápido. Además, los 3 meses de mayor error del SARIMA caen en el subperiodo 2. Aunque la diferencia no es muy grande, el resultado frente a Holt-Winters es frágil, lo que es coherente con la prueba de Diebold y Mariano, donde la diferencia entre ambos no se distinguió del ruido muestral. Los subperiodos tienen solo 13 y 14 orígenes, por lo que sus diferencias son aún más ruidosas.
 
-Por eso, el SARIMA se mantiene como el modelo para pronosticar la demanda de viajes de enero, febrero y marzo de 2026.
+Por eso, el SARIMA se mantiene como el modelo para pronosticar la demanda de viajes de enero, febrero y marzo de 2026 porque supera claramente a la práctica actual, pero frente a Holt-Winters la evidencia no permite preferir uno sobre otro.
 
 
 
@@ -1360,4 +1370,3 @@ tabla_cob("superior") |> kable(align = "clcc")
 
 
 Los intervalos bilaterales del SARIMA son demasiado estrechos: al 95 % cubren entre 0,81 y 0,85, por debajo de la banda de aceptación (0,87 a 1,00), y al 80 % quedan en el límite (0,63 a 0,70). El bootstrap no corrige la brecha, lo que es coherente con que los residuos no rechazaron la normalidad: la subcobertura se explica más bien porque ningún intervalo incorpora la incertidumbre de los parámetros, porque la varianza del pronóstico no crece con el horizonte y por la mayor irregularidad del periodo de prueba. En cambio, el límite superior del SARIMA es compatible con su nominal en los tres horizontes (0,81 a 0,85 frente a 0,90): si la gerencia fija los conductores con ese límite, la demanda lo supera en cerca de 1,5 de cada 10 meses. Los fallos son asimétricos, porque el valor observado cae más veces por debajo del intervalo que por encima, es decir, el modelo tiende a sobreestimar, que es el error menos costoso para la gerencia. El naive estacional es el peor calibrado: la demanda superó su límite superior al 90 % en más de la mitad de los meses. Holt-Winters tiene la mejor cobertura bilateral, pero su límite superior queda fuera de la banda a tres meses. Con 27 orígenes estas proporciones tienen un error de muestreo apreciable, por lo que diferencias de un mes (0,037) no son concluyentes.
-
