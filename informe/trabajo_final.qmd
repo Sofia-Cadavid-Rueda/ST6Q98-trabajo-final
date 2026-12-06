@@ -15,6 +15,7 @@ execute:
 ---
 
 ```{r}
+#| label: paquetes
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
@@ -30,12 +31,6 @@ suppressPackageStartupMessages({
 ```{r}
 #| label: setup
 # Rutas relativas a la raiz del proyecto (here). Los scripts 03 y 04 se cargan en el chunk modelos-validacion.
-suppressPackageStartupMessages({
-  library(dplyr)
-  library(ggplot2)
-  library(patchwork)
-  library(knitr)
-})
 here::i_am("informe/trabajo_final.qmd")
 source(here::here("R", "01-descarga.R"))
 source(here::here("R", "02-limpieza.R"))
@@ -801,6 +796,26 @@ tibble::tibble(
 ```
 
 
+```{r}
+#| label: guardar-figuras-oe1
+#| include: false
+# Guarda las figuras del OE1 en salidas/figuras para el documento en LaTeX
+# (las del OE2 y la validación las guardan R/03-modelos.R y R/04-validacion.R).
+dir_fig <- here::here("salidas", "figuras")
+dir.create(dir_fig, showWarnings = FALSE, recursive = TRUE)
+ggsave(file.path(dir_fig, "figura-variabilidad.png"), v$figura,
+       width = 8, height = 7, dpi = 300)
+ggsave(file.path(dir_fig, "figura-perfil-boxcox.png"), graficar_perfil_boxcox(pb, guerrero),
+       width = 8, height = 4.5, dpi = 300)
+ggsave(file.path(dir_fig, "figura-versiones.png"), graficar_versiones(z),
+       width = 8, height = 5.5, dpi = 300)
+ggsave(file.path(dir_fig, "figura-acf-pacf.png"), ap$figura,
+       width = 8, height = 7, dpi = 300)
+ggsave(file.path(dir_fig, "figura-efectos-mensuales.png"),
+       graficar_efectos_mensuales(pe$efectos, pe$f$p),
+       width = 8, height = 4.5, dpi = 300)
+```
+
 ## OE2. Selección, estimación y diagnóstico del SARIMA
 
 
@@ -1020,10 +1035,9 @@ res_todos |>
   kable(align = "lccc")
 ```
 
-Al no detectar ningún valor atípico, significa que ningún mes del entrnamiento (enero-2014 a julio-2023) se aleja lo sufiente del modelo.
+Ninguno de los dos detectores marcó valores atípicos, lo que significa que ningún mes del entrenamiento (enero de 2014 a julio de 2023) se aleja lo suficiente del modelo. El residuo más grande corresponde a junio de 2021, con un valor estandarizado de −2,87, por debajo del umbral de 3. Esto es coherente con el diagnóstico de residuos, donde no se rechazó la normalidad.
 
-
-**Decisión:** no se incluyen intervecione, el modelo queda como está. 
+**Decisión.** No se incluyen intervenciones; el modelo queda como está. Los posibles atípicos del periodo de prueba se revisan en el análisis de sensibilidad de la validación.
 
 ### Pronóstico a tres meses: intervalo gaussiano frente a bootstrap
 
@@ -1052,7 +1066,7 @@ dif_u95_max   <- max(abs(comp_bandas$dif_u95))
 
 ```{r}
 #| label: fig-pronostico
-#| fig-cap: "Pronóstico de los viajes completados (miles) a uno, dos y tres meses, con el modelo elegido reestimado con toda la muestra (enero de 2014 a diciembre de 2025). Bandas al 80 % (más oscura) y al 95 % (más clara); a la izquierda, intervalo gaussiano; a la derecha, bootstrap de residuos con 1000 trayectorias. En gris, los últimos 36 meses observados."
+#| fig-cap: "Pronóstico de los viajes completados (miles) a uno, dos y tres meses, con el modelo elegido reestimado con toda la muestra (enero de 2014 a diciembre de 2025). Bandas al 80 % (más oscura) y al 95 % (más clara); a la izquierda, bootstrap de residuos con 1000 trayectorias; a la derecha, intervalo gaussiano. En gris, los últimos 36 meses observados."
 #| fig-width: 9
 #| fig-height: 4.5
 mod$figuras$pronostico
@@ -1300,9 +1314,6 @@ Por eso, el SARIMA se mantiene como el modelo para pronosticar la demanda de via
 
 
 ## OE4. Cobertura empírica de los intervalos
-
-<!-- Bilateral al 80 y 95 % y límite superior al 90 y 97,5 %; gaussiano y bootstrap (SARIMA)
-     y referentes. Regla de aceptación: la banda ±1,96·sqrt(c0(1−c0)/N) del marco teórico. -->
 
 ```{r}
 #| label: val-cobertura

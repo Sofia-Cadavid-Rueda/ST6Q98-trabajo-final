@@ -47,3 +47,19 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+# ---- Proyecto ST6Q98 ----
+# Archivos temporales que genera Quarto al renderizar (el HTML ya trae las figuras incrustadas)
+informe/*_files/
+informe/*_cache/
+
+# Archivos auxiliares de LaTeX
+documento/*.aux
+documento/*.log
+documento/*.out
+documento/*.toc
+documento/*.bbl
+documento/*.blg
+documento/*.synctex.gz
+documento/*.fls
+documento/*.fdb_latexmk
