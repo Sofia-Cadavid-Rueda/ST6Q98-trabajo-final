@@ -367,12 +367,17 @@ ejecutar_validacion <- function(serie, esp, dir_salidas = "salidas",
                                 h_max = h_max, semilla = semilla)
   figura <- graficar_curva_error(metricas)
   
-  saveRDS(pronos, file.path(dir_salidas, "validacion-pronosticos.rds"))
-  readr::write_csv(metricas, file.path(dir_salidas, "tabla-metricas.csv"))
-  readr::write_csv(cobertura, file.path(dir_salidas, "tabla-cobertura.csv"))
-  readr::write_csv(dm, file.path(dir_salidas, "tabla-diebold-mariano.csv"))
-  readr::write_csv(sens$tabla, file.path(dir_salidas, "tabla-sensibilidad.csv"))
-  ggsave(file.path(dir_salidas, "figura-curva-error.png"), figura,
+  dir_tablas  <- file.path(dir_salidas, "tablas")
+  dir_figuras <- file.path(dir_salidas, "figuras")
+  dir.create(dir_tablas,  showWarnings = FALSE, recursive = TRUE)
+  dir.create(dir_figuras, showWarnings = FALSE, recursive = TRUE)
+
+  saveRDS(pronos, file.path(dir_tablas, "validacion-pronosticos.rds"))
+  readr::write_csv(metricas, file.path(dir_tablas, "tabla-metricas.csv"))
+  readr::write_csv(cobertura, file.path(dir_tablas, "tabla-cobertura.csv"))
+  readr::write_csv(dm, file.path(dir_tablas, "tabla-diebold-mariano.csv"))
+  readr::write_csv(sens$tabla, file.path(dir_tablas, "tabla-sensibilidad.csv"))
+  ggsave(file.path(dir_figuras, "figura-curva-error.png"), figura,
          width = 7, height = 4.5, dpi = 300)
   
   message("Validacion terminada. Resultados en ", normalizePath(dir_salidas))

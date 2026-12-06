@@ -502,7 +502,12 @@ ejecutar_modelado <- function(serie, dir_salidas = "salidas",
   final <- pronostico_final(serie, especificacion, h_max, B, semilla)
   fig_pron <- graficar_pronostico(serie, final$tabla)
   
-  guardar <- function(x, nombre) readr::write_csv(x, file.path(dir_salidas, nombre))
+  dir_tablas  <- file.path(dir_salidas, "tablas")
+  dir_figuras <- file.path(dir_salidas, "figuras")
+  dir.create(dir_tablas,  showWarnings = FALSE, recursive = TRUE)
+  dir.create(dir_figuras, showWarnings = FALSE, recursive = TRUE)
+
+  guardar <- function(x, nombre) readr::write_csv(x, file.path(dir_tablas, nombre))
   guardar(oe1$raiz_unitaria, "tabla-raiz-unitaria.csv")
   guardar(oe1$estacionales, "tabla-pruebas-estacionales.csv")
   guardar(oe1$efectos_mensuales, "tabla-efectos-mensuales.csv")
@@ -511,12 +516,12 @@ ejecutar_modelado <- function(serie, dir_salidas = "salidas",
   guardar(diagnostico, "tabla-diagnostico-residuos.csv")
   guardar(atipicos, "tabla-atipicos.csv")
   guardar(final$tabla, "tabla-pronostico.csv")
-  ggsave(file.path(dir_salidas, "figura-serie-acf.png"), oe1$figura_serie, width = 8, height = 6, dpi = 300)
-  ggsave(file.path(dir_salidas, "figura-identificacion.png"), oe1$figura_identificacion, width = 8, height = 6, dpi = 300)
-  ggsave(file.path(dir_salidas, "figura-residuos.png"), fig_residuos, width = 9, height = 6, dpi = 300)
-  ggsave(file.path(dir_salidas, "figura-pronostico.png"), fig_pron, width = 9, height = 4.5, dpi = 300)
+  ggsave(file.path(dir_figuras, "figura-serie-acf.png"), oe1$figura_serie, width = 8, height = 6, dpi = 300)
+  ggsave(file.path(dir_figuras, "figura-identificacion.png"), oe1$figura_identificacion, width = 8, height = 6, dpi = 300)
+  ggsave(file.path(dir_figuras, "figura-residuos.png"), fig_residuos, width = 9, height = 6, dpi = 300)
+  ggsave(file.path(dir_figuras, "figura-pronostico.png"), fig_pron, width = 9, height = 4.5, dpi = 300)
   writeLines(c(oe1$decision$texto, "", protocolo),
-             file.path(dir_salidas, "protocolo-especificacion.txt"))
+             file.path(dir_tablas, "protocolo-especificacion.txt"))
   
   message("Modelado terminado. Resultados en ", normalizePath(dir_salidas))
   
