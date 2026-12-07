@@ -33,8 +33,13 @@ ETIQUETAS_MODELOS <- c(sarima = "SARIMA",
 # Origenes y escalador
 # ---------------------------------------------------------------------------
 
-# Origenes o = n_inicio, ..., n - h_max. Con n = 144, n_inicio = 115 y
-# h_max = 3 son 27 origenes: julio de 2023 a septiembre de 2025.
+#' origenes_validacion()
+#' Calcula los orígenes de la validación: o = n_inicio, ..., n - h_max.
+#' Con n = 144, n_inicio = 115 y h_max = 3 son 27 orígenes (julio de 2023 a septiembre de 2025).
+#' @param n Largo de la serie.
+#' @param n_inicio Primer origen (largo del primer entrenamiento).
+#' @param h_max Horizonte máximo.
+#' @return Vector de enteros con los orígenes.
 origenes_validacion <- function(n, n_inicio = 115, h_max = 3) {
   if (n_inicio + h_max > n) {
     stop("No hay datos suficientes: n_inicio + h_max supera el largo de la serie.")
@@ -42,8 +47,12 @@ origenes_validacion <- function(n, n_inicio = 115, h_max = 3) {
   seq(n_inicio, n - h_max)
 }
 
-# Escalador del MASE: error absoluto medio del naive estacional calculado SOLO
-# con los datos disponibles hasta el origen (q_o del marco teorico).
+#' escalador_mase()
+#' Escalador del MASE: error absoluto medio del naive estacional, calculado solo con los datos
+#' disponibles hasta el origen (q_o del marco teórico).
+#' @param y Vector con la serie hasta el origen.
+#' @param m Período estacional.
+#' @return Número.
 escalador_mase <- function(y, m = 12) {
   mean(abs(diff(y, lag = m)))
 }
@@ -53,10 +62,17 @@ escalador_mase <- function(y, m = 12) {
 # Pronostico desde un origen
 # ---------------------------------------------------------------------------
 
-# Estima los tres metodos con el tramo `entrenamiento` y pronostica h_max pasos.
-# `esp` es la especificacion del OE2 (objeto especificacion_sarima de 03).
-# El lambda se toma de esp$lambda; si es numerico (lambda = 0) queda fijo y no
-# depende de los datos de prueba.
+#' pronosticar_desde_origen()
+#' Estima los tres métodos (SARIMA del OE2, Holt-Winters multiplicativo y naive estacional)
+#' con el tramo dado y pronostica h_max pasos; para el SARIMA agrega la banda por bootstrap.
+#' El lambda se toma de la especificación, de modo que no depende de los datos de prueba.
+#' @param entrenamiento tsibble con los datos hasta el origen.
+#' @param h_max Horizonte máximo.
+#' @param esp Especificación del OE2 (objeto especificacion_sarima).
+#' @param B Número de trayectorias bootstrap (0 para omitirlo).
+#' @param semilla Semilla del bootstrap.
+#' @param escala Escalador del MASE para este origen.
+#' @return tibble con los pronósticos e intervalos de los tres métodos, lambda y escala.
 pronosticar_desde_origen <- function(entrenamiento, h_max, esp, B = 1000,
                                      semilla = 1, escala = NULL) {
   if (!inherits(esp, "especificacion_sarima")) {
@@ -99,10 +115,19 @@ pronosticar_desde_origen <- function(entrenamiento, h_max, esp, B = 1000,
 # Validacion de origen movil
 # ---------------------------------------------------------------------------
 
-# ventana = "creciente": se estima con y_1, ..., y_o (caso base).
-# ventana = "deslizante": se estima con y_{o-L+1}, ..., y_o (sensibilidad).
-# En ambos casos el escalador usa y_1, ..., y_o, de modo que el MASE de las dos
-# configuraciones se mide con la misma vara y es comparable.
+#' validacion_origen_movil()
+#' Validación de origen móvil: en cada origen estima, pronostica a 1..h_max y guarda el error.
+#' Con ventana creciente usa y_1..y_o; con ventana deslizante, y_(o-L+1)..y_o. El escalador usa siempre
+#' y_1..y_o para que el MASE de ambas configuraciones sea comparable.
+#' @param serie tsibble con la serie completa.
+#' @param esp Especificación del OE2.
+#' @param n_inicio Primer origen.
+#' @param h_max Horizonte máximo.
+#' @param ventana "creciente" o "deslizante".
+#' @param largo_ventana Largo L de la ventana deslizante.
+#' @param B Número de trayectorias bootstrap.
+#' @param semilla Semilla base (en cada origen se usa semilla + o).
+#' @return tibble con un pronóstico por origen, método, tipo y horizonte, con el valor observado y los errores.
 validacion_origen_movil <- function(serie, esp, n_inicio = 115, h_max = 3,
                                     ventana = c("creciente", "deslizante"),
                                     largo_ventana = 72, B = 1000,
@@ -144,6 +169,11 @@ validacion_origen_movil <- function(serie, esp, n_inicio = 115, h_max = 3,
 # OE3: metricas por horizonte y curva de error
 # ---------------------------------------------------------------------------
 
+#' metricas_por_horizonte()
+#' Calcula MASE y RMSE por método y horizonte con los pronósticos paramétricos.
+#' @param pronos Salida de validacion_origen_movil().
+#' @param excluir_fechas Meses pronosticados que se excluyen (análisis de sensibilidad).
+#' @return tibble con modelo, h, MASE, RMSE y número de orígenes.
 metricas_por_horizonte <- function(pronos, excluir_fechas = NULL) {
   base <- filter(pronos, tipo == "parametrico")
   if (!is.null(excluir_fechas)) {
@@ -162,6 +192,10 @@ metricas_por_horizonte <- function(pronos, excluir_fechas = NULL) {
 }
 
 
+#' graficar_curva_error()
+#' Grafica la curva de error: MASE por horizonte de cada método.
+#' @param metricas Salida de metricas_por_horizonte().
+#' @return Figura de ggplot.
 graficar_curva_error <- function(metricas) {
   ggplot(metricas, aes(x = h, y = MASE, colour = modelo, shape = modelo)) +
     geom_hline(yintercept = 1, linetype = "dashed", colour = "grey55") +
@@ -188,10 +222,12 @@ graficar_curva_error <- function(metricas) {
 # OE4: cobertura empirica
 # ---------------------------------------------------------------------------
 
-# Bilateral: el intervalo al c contiene a y (nominal c = 0,80 y 0,95).
-# Limite superior: y queda por debajo del limite superior del intervalo al c
-# (nominal (1 + c)/2 = 0,90 y 0,975).
-# La banda 1,96 * sqrt(c0 (1 - c0) / N) es la de aceptacion del marco teorico.
+#' cobertura_por_horizonte()
+#' Cobertura empírica por método, tipo de intervalo y horizonte: bilateral (nominal 0,80 y 0,95)
+#' y del límite superior (nominal 0,90 y 0,975). Compara con la banda de aceptación
+#' 1,96 * sqrt(c0 (1 - c0) / N) del marco teórico.
+#' @param pronos Salida de validacion_origen_movil().
+#' @return tibble con la cobertura, el nominal, la banda, la diferencia y si es compatible.
 cobertura_por_horizonte <- function(pronos) {
   pronos |>
     transmute(
@@ -230,12 +266,16 @@ cobertura_por_horizonte <- function(pronos) {
 # OE3: prueba de Diebold y Mariano
 # ---------------------------------------------------------------------------
 
-# Perdida = |error escalado|^potencia; con potencia = 1 la diferencia media es
-# la diferencia de MASE (d_o del marco teorico). h corrige la autocorrelacion
-# de los pronosticos solapados; forecast::dm.test aplica la correccion de
-# Harvey, Leybourne y Newbold. alternativa = "less": H1, el SARIMA tiene menor
-# perdida. Los modelos no estan anidados (SARIMA vs. naive estacional y vs.
-# Holt-Winters), de modo que la prueba es aplicable.
+#' prueba_dm()
+#' Prueba de Diebold y Mariano del SARIMA frente a un referente en un horizonte.
+#' La pérdida es el error absoluto escalado, así que la diferencia media es la diferencia de MASE.
+#' Usa el argumento h (pronósticos solapados) y la corrección de Harvey, Leybourne y Newbold.
+#' @param pronos Salida de validacion_origen_movil().
+#' @param referente "naive_estacional" o "holt_winters".
+#' @param h Horizonte.
+#' @param potencia Potencia de la pérdida (1 = error absoluto).
+#' @param alternativa Hipótesis alternativa; "less" = el SARIMA tiene menor pérdida.
+#' @return tibble de una fila con la diferencia media, el estadístico y el valor p.
 prueba_dm <- function(pronos, referente, h, potencia = 1,
                       alternativa = "less") {
   hh <- h
@@ -271,6 +311,12 @@ prueba_dm <- function(pronos, referente, h, potencia = 1,
 }
 
 
+#' tabla_dm()
+#' Aplica la prueba de Diebold y Mariano a los dos referentes y a todos los horizontes.
+#' @param pronos Salida de validacion_origen_movil().
+#' @param nivel_significancia Nivel para la conclusión.
+#' @param ... Argumentos adicionales para prueba_dm().
+#' @return tibble con una fila por referente y horizonte, con su conclusión.
 tabla_dm <- function(pronos, nivel_significancia = 0.05, ...) {
   horizontes <- sort(unique(pronos$h))
   referentes <- c("naive_estacional", "holt_winters")
@@ -291,12 +337,12 @@ tabla_dm <- function(pronos, nivel_significancia = 0.05, ...) {
 # Sensibilidad
 # ---------------------------------------------------------------------------
 
-# Atipicos de la serie completa, detectados en logaritmos (la serie es
-# multiplicativa). Se usa la serie completa a proposito: la pregunta es si la
-# ventaja del SARIMA depende de unos pocos meses del periodo de PRUEBA. No entra
-# al modelo, de modo que no hay fuga de informacion. Solo se devuelven los
-# atipicos que caen en fechas pronosticadas, que son los que pueden cambiar las
-# metricas.
+#' detectar_atipicos()
+#' Detecta atípicos con tsoutliers sobre el logaritmo de la serie completa. Se usa solo en la
+#' evaluación (sensibilidad), no en el modelo, por lo que no hay fuga de información.
+#' @param serie tsibble con la serie completa.
+#' @param pronos Si se da, solo devuelve los atípicos que caen en meses pronosticados.
+#' @return Vector de meses (yearmonth).
 detectar_atipicos <- function(serie, pronos = NULL) {
   serie <- arrange(serie, mes)
   idx <- forecast::tsoutliers(stats::ts(log(serie$y), frequency = 12))$index
@@ -308,6 +354,15 @@ detectar_atipicos <- function(serie, pronos = NULL) {
 }
 
 
+#' analisis_sensibilidad()
+#' Repite la evaluación con ventana deslizante y excluyendo atípicos, y compara el MASE con el caso base.
+#' @param serie tsibble con la serie completa.
+#' @param pronos_base Pronósticos del caso base (ventana creciente).
+#' @param esp Especificación del OE2.
+#' @param largo_ventana Largo de la ventana deslizante.
+#' @param atipicos Meses a excluir; si es NULL se detectan con detectar_atipicos().
+#' @param ... Argumentos adicionales para validacion_origen_movil().
+#' @return Lista con la tabla de sensibilidad, los atípicos y los pronósticos con ventana deslizante.
 analisis_sensibilidad <- function(serie, pronos_base, esp,
                                   largo_ventana = 72, atipicos = NULL, ...) {
   if (is.null(atipicos)) {
@@ -348,7 +403,19 @@ analisis_sensibilidad <- function(serie, pronos_base, esp,
 # Todo junto
 # ---------------------------------------------------------------------------
 
-# `esp` es mod$especificacion, la salida de ejecutar_modelado() en 03.
+#' ejecutar_validacion()
+#' Ejecuta el OE3 y el OE4 de principio a fin: origen móvil, métricas, cobertura, Diebold y Mariano
+#' y sensibilidad; guarda tablas en salidas/tablas/ y la curva de error en salidas/figuras/.
+#' @param serie tsibble con la serie completa.
+#' @param esp Especificación del OE2 (mod$especificacion).
+#' @param dir_salidas Carpeta raíz de las salidas.
+#' @param n_inicio Primer origen.
+#' @param h_max Horizonte máximo.
+#' @param B Número de trayectorias bootstrap.
+#' @param semilla Semilla del generador aleatorio.
+#' @param largo_ventana Largo de la ventana deslizante.
+#' @param atipicos Meses a excluir en la sensibilidad (NULL = detectarlos).
+#' @return Lista (invisible) con pronósticos, métricas, cobertura, Diebold y Mariano, sensibilidad y figura.
 ejecutar_validacion <- function(serie, esp, dir_salidas = "salidas",
                                 n_inicio = 115, h_max = 3,
                                 B = 1000, semilla = 20261120,
@@ -371,7 +438,7 @@ ejecutar_validacion <- function(serie, esp, dir_salidas = "salidas",
   dir_figuras <- file.path(dir_salidas, "figuras")
   dir.create(dir_tablas,  showWarnings = FALSE, recursive = TRUE)
   dir.create(dir_figuras, showWarnings = FALSE, recursive = TRUE)
-
+  
   saveRDS(pronos, file.path(dir_tablas, "validacion-pronosticos.rds"))
   readr::write_csv(metricas, file.path(dir_tablas, "tabla-metricas.csv"))
   readr::write_csv(cobertura, file.path(dir_tablas, "tabla-cobertura.csv"))

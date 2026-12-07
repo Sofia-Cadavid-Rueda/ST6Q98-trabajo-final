@@ -2,6 +2,11 @@
 # Carga de la serie 3 (viajes mensuales, miles) desde datos/crudos/.
 # Devuelve un tsibble con indice `mes` y valor `y`.
 
+#' cargar_serie()
+#' Lee la serie de viajes mensuales desde datos/crudos/ y la convierte en tsibble.
+#' @param ruta Ruta del CSV con columnas fecha y valor.
+#' @param hasta Fecha de corte opcional ("2024-12" o similar); si se da, se descartan los meses posteriores.
+#' @return tsibble mensual con índice mes y valor y (miles de viajes).
 cargar_serie <- function(ruta = here::here("datos", "crudos", "ST6Q98-serie-3.csv"),
                          hasta = NULL) {
   if (!file.exists(ruta)) {
