@@ -52,8 +52,9 @@ Con el proyecto abierto, correr en la consola:
 source("ejecutar-todo.R")
 ```
 
-El script lee y valida la serie, guarda la serie procesada, renderiza el informe (que ejecuta
-el OE1, el OE2 y la validación) y guarda todas las tablas y figuras. También se puede correr
+El script lee y valida la serie, guarda la serie procesada y renderiza el informe. Al
+renderizarse, el informe hace todo el análisis (transformación de la serie, selección y
+diagnóstico del modelo, pronóstico y validación) y guarda todas las tablas y figuras. También se puede correr
 desde una terminal ubicada en la raíz del proyecto con `Rscript ejecutar-todo.R`.
 
 **Tiempo:** la primera ejecución tarda entre 5 y 6 minutos, porque la validación de origen
@@ -65,8 +66,8 @@ tardan alrededor de un minuto, porque el informe reutiliza la caché.
 | Archivo o carpeta | Contenido |
 |---|---|
 | `datos/procesados/serie-procesada.csv` | Serie validada, en logaritmo y con el tramo (entrenamiento o prueba) de cada mes |
-| `salidas/tablas/` | Tablas del OE1 al OE4 (CSV), pronósticos de la validación (RDS) y protocolo de especificación |
-| `salidas/figuras/` | Figuras del OE1 al OE4 (PNG) |
+| `salidas/tablas/` | Tablas de resultados (CSV): pruebas sobre la serie, modelos candidatos, coeficientes, diagnóstico, pronóstico y validación; además, los pronósticos de la validación (RDS) y el protocolo de selección del modelo |
+| `salidas/figuras/` | Figuras de resultados (PNG): serie, autocorrelación, residuos, pronóstico y curva de error |
 | `informe/trabajo_final.html` | Informe renderizado |
 
 **Reproducibilidad:** el bootstrap usa una semilla fija (`20261120`, en `ejecutar-todo.R`,
@@ -94,8 +95,8 @@ ST6Q98-trabajo-final/
 ├── R/                      Funciones del análisis, documentadas
 │   ├── 01-descarga.R       Lectura de la serie
 │   ├── 02-limpieza.R       Validación, tramo de entrenamiento y serie procesada
-│   ├── 03-modelos.R        OE1 y OE2: transformación, integración, selección y diagnóstico del SARIMA
-│   └── 04-validacion.R     OE3 y OE4: origen móvil, MASE, Diebold-Mariano, sensibilidad y cobertura
+│   ├── 03-modelos.R        Transformación de la serie, selección, diagnóstico y pronóstico del SARIMA
+│   └── 04-validacion.R     Validación: comparación con los referentes, error de pronóstico y cobertura
 ├── datos/
 │   ├── crudos/             Serie original (ST6Q98-serie-3.csv), no se modifica
 │   └── procesados/         Serie validada, en log y con su tramo (la genera el código)
