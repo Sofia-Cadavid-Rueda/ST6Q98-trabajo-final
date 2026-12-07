@@ -53,4 +53,6 @@ rsconnect/
 informe/*_files/
 informe/*_cache/
 
-
+# Archivos que deja un render a PDF fallido
+informe/*.tex
+informe/*.log
