@@ -49,6 +49,17 @@ especificacion_sarima <- function(p = 0, d = 0, q = 0, P = 0, D = 0, Q = 0,
 
 
 
+#' MODELO_ELEGIDO
+#' Modelo elegido en el OE2 (seccion 11.2 del documento): SARIMA(0,0,0)(0,0,1)[12]
+#' con tendencia lineal, sobre el logaritmo de la serie (lambda = 0, decidido en el OE1).
+#' Lo usan el informe, la validacion y la aplicacion, para que todos pronostiquen con
+#' el mismo modelo. Si se cambia el modelo, se cambia solo aqui.
+MODELO_ELEGIDO <- especificacion_sarima(
+  p = 0, d = 0, q = 0, P = 0, D = 0, Q = 1,
+  tendencia = TRUE, lambda = 0
+)
+
+
 #' describir_especificacion()
 #' Escribe una especificación en texto legible, p. ej. "SARIMA(0,0,0)(0,0,1)[12] + tendencia".
 #' @param esp Objeto especificacion_sarima.
@@ -628,14 +639,14 @@ graficar_pronostico <- function(serie, tabla, meses_historia = 36) {
 #' @param dir_salidas Carpeta raíz de las salidas.
 #' @param fin Último mes del entrenamiento (yearmonth).
 #' @param especificacion Especificación fija opcional; si es NULL se selecciona por el protocolo.
-#' @param lambda Número o "guerrero".
+#' @param lambda Número o "guerrero". Por defecto 0 (logaritmo), la transformación decidida en el OE1.
 #' @param h_max Horizonte máximo del pronóstico final.
 #' @param B Número de trayectorias bootstrap.
 #' @param semilla Semilla del generador aleatorio.
 #' @return Lista (invisible) con la especificación elegida, las tablas, el ajuste y las figuras.
 ejecutar_modelado <- function(serie, dir_salidas = "salidas",
                               fin = FIN_ENTRENAMIENTO, especificacion = NULL,
-                              lambda = "guerrero", h_max = 3, B = 1000,
+                              lambda = 0, h_max = 3, B = 1000,
                               semilla = 20261120) {
   dir.create(dir_salidas, showWarnings = FALSE, recursive = TRUE)
   entrenamiento <- tramo_entrenamiento(serie, fin)
