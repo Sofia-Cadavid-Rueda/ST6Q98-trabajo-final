@@ -12,13 +12,16 @@ library(shiny)
 library(bslib)
 
 source(here::here("R", "01-descarga.R"))
-source(here::here("R", "03-modelos.R"))   # especificacion_sarima(), modelo_sarima(), resumir_pronostico()
+source(here::here("R", "03-modelos.R"))   # MODELO_ELEGIDO, modelo_sarima(), resumir_pronostico()
 
 # -----------------------------------------------------------------------------
-# Modelo fijo: el elegido en el trabajo. Solo se reestiman sus coeficientes.
-# SARIMA(0,0,0)(0,0,1)[12] con tendencia lineal, sobre el logaritmo (lambda = 0)
+# Modelo fijo: el elegido en el trabajo (MODELO_ELEGIDO, definido en R/03-modelos.R).
+# SARIMA(0,0,0)(0,0,1)[12] con tendencia lineal, sobre el logaritmo (lambda = 0).
+# Se toma de R/03 para que la app y el informe usen siempre el mismo modelo;
+# aquí solo se reestiman sus coeficientes con los datos hasta la fecha de corte.
 # -----------------------------------------------------------------------------
-ESP <- especificacion_sarima(Q = 1, tendencia = TRUE, lambda = 0)
+ESP <- MODELO_ELEGIDO
+H_VALIDADO <- 3   # horizonte máximo evaluado en la validación del trabajo
 
 serie_completa <- cargar_serie()
 MESES <- c("ene.", "feb.", "mar.", "abr.", "may.", "jun.",
@@ -69,6 +72,7 @@ tema <- bs_theme(
 ui <- page_sidebar(
   title = "Pronóstico de viajes mensuales · Puerto Alondra",
   theme = tema,
+  fillable = FALSE,   # el contenido no se encoge con la ventana: se baja con el scroll
   sidebar = sidebar(
     width = 280,
     selectInput("corte", "Datos hasta", choices = opciones_corte,
@@ -107,7 +111,8 @@ ui <- page_sidebar(
   ),
   card(
     card_header("Pronóstico con su intervalo"),
-    plotOutput("grafico", height = "320px")
+    full_screen = TRUE,
+    plotOutput("grafico", height = "360px")
   ),
   layout_columns(
     col_widths = c(6, 6),
@@ -120,24 +125,24 @@ ui <- page_sidebar(
 # Servidor
 # -----------------------------------------------------------------------------
 server <- function(input, output, session) {
-
+  
   # Reestima el modelo y pronostica cada vez que cambia la fecha de corte o el horizonte
   resultado <- reactive({
     serie  <- cargar_serie(hasta = input$corte)
-    ajuste <- model(serie, sarima = modelo_sarima(ESP, 0))
+    ajuste <- model(serie, sarima = modelo_sarima(ESP, ESP$lambda))
     tabla  <- resumir_pronostico(forecast(ajuste, h = input$h), "parametrico")
     pendiente <- tidy(ajuste) |> filter(grepl("trend", term)) |> pull(estimate)
     list(serie = serie, tabla = tabla, crecimiento = 100 * (exp(12 * pendiente) - 1))
   })
-
+  
   # Límites del intervalo según el nivel elegido
   limites <- reactive({
     t <- resultado()$tabla
     if (input$nivel == "80") list(inf = t$l80, sup = t$u80) else list(inf = t$l95, sup = t$u95)
   })
-
+  
   frecuencia <- reactive(if (input$nivel == "80") "1 de cada 10" else "1 de cada 40")
-
+  
   # --- Tarjetas -------------------------------------------------------------
   output$titulo_pron <- renderText(sprintf("Pronóstico a %d %s", input$h,
                                            if (input$h == 1) "mes" else "meses"))
@@ -146,13 +151,13 @@ server <- function(input, output, session) {
     paste(fmt(t$media[input$h], 0), "mil viajes")
   })
   output$sub_pron <- renderText(etiqueta_mes(resultado()$tabla$fecha[input$h], largo = TRUE))
-
+  
   output$valor_sup <- renderText(paste(fmt(limites()$sup[input$h], 0), "mil viajes"))
   output$sub_sup <- renderText(sprintf("límite superior al %s %%: la demanda lo superaría en cerca de %s meses",
                                        input$nivel, frecuencia()))
-
+  
   output$valor_crec <- renderText(paste(fmt(resultado()$crecimiento, 1), "%"))
-
+  
   # --- Gráfico --------------------------------------------------------------
   output$grafico <- renderPlot({
     r <- resultado()
@@ -165,7 +170,7 @@ server <- function(input, output, session) {
     # Se une el último dato observado con el pronóstico para que la línea sea continua
     pron_linea <- dplyr::bind_rows(
       tibble::tibble(mes = ultimo$mes, media = ultimo$y, inf = ultimo$y, sup = ultimo$y), pron)
-
+    
     ggplot() +
       geom_ribbon(data = pron_linea, aes(mes, ymin = inf, ymax = sup),
                   fill = PALETA[["rosa"]], alpha = 0.25) +
@@ -186,19 +191,19 @@ server <- function(input, output, session) {
         plot.caption = element_text(colour = "#CDB8D9")
       )
   })
-
+  
   # --- Tabla ----------------------------------------------------------------
   output$tabla <- renderTable({
     t <- resultado()$tabla
     data.frame(
       Mes = etiqueta_mes(t$fecha),
-      `Pronóstico` = fmt(t$media),
-      `Límite inferior` = fmt(limites()$inf),
-      `Límite superior` = fmt(limites()$sup),
+      "Pronóstico" = fmt(t$media),
+      "Límite inferior" = fmt(limites()$inf),
+      "Límite superior" = fmt(limites()$sup),
       check.names = FALSE
     )
   }, align = "lrrr", striped = TRUE, width = "100%")
-
+  
   # --- Lectura --------------------------------------------------------------
   output$lectura <- renderUI({
     t <- resultado()$tabla
@@ -211,6 +216,10 @@ server <- function(input, output, session) {
                        "(límite superior del intervalo al %s %%), la demanda superaría esa capacidad ",
                        "en cerca de %s meses."),
                 fmt(limites()$sup[h], 0), input$nivel, frecuencia())),
+      if (h > H_VALIDADO)
+        p(class = "small", style = paste0("color:", PALETA[["rosa"]], ";"),
+          sprintf(paste0("Atención: en el trabajo el modelo se validó hasta %d meses. ",
+                         "A %d meses el pronóstico es solo orientativo."), H_VALIDADO, h)),
       p(class = "small text-muted",
         "En la validación del trabajo, los intervalos bilaterales cubrieron menos de lo prometido, ",
         "pero el límite superior fue compatible con su nivel nominal.")
