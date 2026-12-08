@@ -190,7 +190,11 @@ server <- function(input, output, session) {
         axis.text  = element_text(colour = "#CDB8D9"),
         plot.caption = element_text(colour = "#CDB8D9")
       )
-  })
+  },
+  # Tamaño fijo con mínimo: si la ventana es pequeña o el cuadro aún no se ha dibujado,
+  # Shiny no recibe un ancho o alto de 0 (error "invalid 'width' or 'height'").
+  width  = function() max(session$clientData[["output_grafico_width"]], 500, na.rm = TRUE),
+  height = 360)
   
   # --- Tabla ----------------------------------------------------------------
   output$tabla <- renderTable({
