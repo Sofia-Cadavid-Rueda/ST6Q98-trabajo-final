@@ -1,0 +1,3 @@
+En niveles, ADF rechaza la raiz unitaria (p = 0.010) y KPSS no rechaza la estacionariedad en tendencia (p = 0.100): d = 0 con tendencia deterministica. 0 de 3 pruebas estacionales sugieren D = 1: D = 0. La prueba F de efectos mensuales da F(11, 102) = 1.03, p = 0.4231.
+
+Se exploraron 36 especificaciones (34 estimadas), todas con los mismos ordenes de integracion, transformacion y terminos deterministicos, sobre el tramo de entrenamiento. Se eligio la de menor AICc entre las 21 cuyos residuos no rechazan la blancura (Ljung-Box, 24 rezagos, p >= 0,05) y cuyo MA es invertible: SARIMA(0,0,0)(0,0,1)[12] + tendencia (AICc = -434.88). La regla se aplico solo sobre el entrenamiento; el error de prueba no intervino en la eleccion.

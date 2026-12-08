@@ -47,3 +47,12 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+# ---- Proyecto ST6Q98 ----
+# Archivos temporales que genera Quarto al renderizar (el HTML ya trae las figuras incrustadas)
+informe/*_files/
+informe/*_cache/
+
+# Archivos que deja un render a PDF fallido
+informe/*.tex
+informe/*.log

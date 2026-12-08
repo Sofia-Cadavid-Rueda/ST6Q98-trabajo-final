@@ -1,0 +1,6 @@
+prueba,supuesto,estadistico,gl,p_valor,conclusion
+Ljung-Box (12 rezagos),Residuos incorrelados,18.447533478845905,11,0.07176047249625628,No se rechaza
+Ljung-Box (24 rezagos),Residuos incorrelados,26.42927244174586,23,0.28102271473132734,No se rechaza
+McLeod-Li (12 rezagos),Varianza condicional constante,14.921715754098132,12,0.24574555719094338,No se rechaza
+Shapiro-Wilk,Normalidad,0.9854543556518075,NA,0.25100576525365415,No se rechaza
+Jarque-Bera,Normalidad,2.140912549045157,2,0.34285204707061234,No se rechaza
