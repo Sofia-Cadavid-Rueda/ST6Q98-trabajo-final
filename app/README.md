@@ -36,3 +36,16 @@ SARIMA(0,0,0)(0,0,1)[12] con tendencia lineal, sobre el logaritmo de la serie. L
 ![Aplicación](captura-app.png)
 
 ![Tabla y lectura para la gerencia](captura-app-2.png)
+
+## Cómo cerrarla
+
+Hacer clic en el botón rojo **Stop** de la consola de RStudio, o presionar **Esc** en la consola.
+
+## Problemas frecuentes
+
+- **La gráfica no aparece o sale el aviso "invalid 'width' or 'height'":** la ventana es muy
+  pequeña. Abrir la app en el navegador ("Open in Browser") o maximizar la ventana.
+- **Error al instalar `bslib` o `shiny` en Windows:** reiniciar R (Session → Restart R),
+  borrar las carpetas `00LOCK` de la librería de R y volver a instalar.
+- **La consola muestra "Listening on http://127.0.0.1:...":** no es un error; la app está
+  corriendo. Si no se abre sola, copiar esa dirección en el navegador.
