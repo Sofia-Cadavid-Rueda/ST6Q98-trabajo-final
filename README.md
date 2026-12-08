@@ -59,8 +59,8 @@ desde una terminal ubicada en la raíz del proyecto con `Rscript ejecutar-todo.R
 
 **Tiempo:** la primera ejecución tarda entre 5 y 6 minutos, porque la validación de origen
 móvil simula 1000 trayectorias bootstrap en cada uno de los 27 orígenes (con la fecha de
-corte por defecto). Las siguientes
-tardan alrededor de un minuto, porque el informe reutiliza la caché.
+corte por defecto). Las siguientes tardan alrededor de un minuto, porque el informe
+reutiliza la caché.
 
 **Qué produce:**
 
@@ -148,7 +148,8 @@ ST6Q98-trabajo-final/
 ├── app/                    Aplicación de consulta (Shiny)
 │   ├── app.R               Código de la aplicación
 │   ├── README.md           Cómo correrla y qué muestra
-│   └── captura-app.png     Pantallazo de la aplicación
+│   ├── captura-app.png     Pantallazo de la aplicación
+│   └── captura-app-2.png   Pantallazo de la tabla y la lectura
 ├── ejecutar-todo.R         Script maestro: reproduce todo el trabajo
 ├── renv.lock               Versiones de los paquetes
 ├── .Rprofile               Activa el entorno de renv al abrir el proyecto
