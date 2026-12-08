@@ -1,7 +1,7 @@
 referente,h,n_origenes,diferencia_media_perdida,menor_perdida,estadistico,p_valor,alternativa,potencia,conclusion
-naive_estacional,1,27,-1.2872407506790018,SARIMA,-6.322906997548226,5.380291131175993e-7,less,1,"SARIMA mejor, diferencia distinguible del ruido"
-naive_estacional,2,27,-1.3462329633060819,SARIMA,-5.455636012041613,5.0693183432975415e-6,less,1,"SARIMA mejor, diferencia distinguible del ruido"
-naive_estacional,3,27,-1.4283388568015738,SARIMA,-5.233374757235112,9.085269489646597e-6,less,1,"SARIMA mejor, diferencia distinguible del ruido"
-holt_winters,1,27,-0.08565292848519551,SARIMA,-1.3987780297754797,0.08684786961076774,less,1,"SARIMA con menor error, pero no distinguible del ruido"
-holt_winters,2,27,-0.11868059689108591,SARIMA,-1.5035652392648844,0.0723721114670051,less,1,"SARIMA con menor error, pero no distinguible del ruido"
-holt_winters,3,27,-0.1274692071091118,SARIMA,-1.1434882550369085,0.13162781234228912,less,1,"SARIMA con menor error, pero no distinguible del ruido"
+naive_estacional,1,27,-1.2872407506719183,SARIMA,-6.322906997437395,5.380291132694965e-7,less,1,"SARIMA mejor, diferencia distinguible del ruido"
+naive_estacional,2,27,-1.3462329632862775,SARIMA,-5.4556360117601885,5.069318347034022e-6,less,1,"SARIMA mejor, diferencia distinguible del ruido"
+naive_estacional,3,27,-1.428338856821206,SARIMA,-5.233374757500914,9.085269483294448e-6,less,1,"SARIMA mejor, diferencia distinguible del ruido"
+holt_winters,1,27,-0.0856529284781122,SARIMA,-1.3987780296303591,0.08684786963229905,less,1,"SARIMA con menor error, pero no distinguible del ruido"
+holt_winters,2,27,-0.11868059687128166,SARIMA,-1.5035652388385563,0.07237211152166242,less,1,"SARIMA con menor error, pero no distinguible del ruido"
+holt_winters,3,27,-0.12746920712874416,SARIMA,-1.1434882553092345,0.13162781228680803,less,1,"SARIMA con menor error, pero no distinguible del ruido"

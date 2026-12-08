@@ -1,7 +1,6 @@
 # R/03-modelos.R
 # Estimacion y pronostico del SARIMA.
 
-
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
@@ -14,17 +13,6 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 
-
-#' especificacion_sarima()
-#' Crea la especificación de un SARIMA: órdenes, términos determinísticos y lambda.
-#' Impide combinaciones incoherentes (constante con d + D = 2, tendencia con d > 0).
-#' @param p,d,q Órdenes AR, de diferenciación y MA no estacionales.
-#' @param P,D,Q Órdenes AR, de diferenciación y MA estacionales (período 12).
-#' @param tendencia Si TRUE incluye una tendencia lineal determinística (solo con d = 0).
-#' @param estacionalidad "estocastica" (términos P, Q) o "deterministica" (efectos mensuales fijos).
-#' @param constante Si se incluye constante; por defecto, cuando d + D <= 1.
-#' @param lambda Lambda de Box-Cox: un número (0 = logaritmo) o "guerrero" para estimarlo.
-#' @return Objeto de clase especificacion_sarima (lista).
 especificacion_sarima <- function(p = 0, d = 0, q = 0, P = 0, D = 0, Q = 0,
                                   tendencia = FALSE,
                                   estacionalidad = c("estocastica", "deterministica"),
@@ -47,23 +35,11 @@ especificacion_sarima <- function(p = 0, d = 0, q = 0, P = 0, D = 0, Q = 0,
   )
 }
 
-
-
-#' MODELO_ELEGIDO
-#' Modelo elegido en el OE2 (seccion 11.2 del documento): SARIMA(0,0,0)(0,0,1)[12]
-#' con tendencia lineal, sobre el logaritmo de la serie (lambda = 0, decidido en el OE1).
-#' Lo usan el informe, la validacion y la aplicacion, para que todos pronostiquen con
-#' el mismo modelo. Si se cambia el modelo, se cambia solo aqui.
 MODELO_ELEGIDO <- especificacion_sarima(
   p = 0, d = 0, q = 0, P = 0, D = 0, Q = 1,
   tendencia = TRUE, lambda = 0
 )
 
-
-#' describir_especificacion()
-#' Escribe una especificación en texto legible, p. ej. "SARIMA(0,0,0)(0,0,1)[12] + tendencia".
-#' @param esp Objeto especificacion_sarima.
-#' @return Cadena de texto.
 describir_especificacion <- function(esp) {
   o <- esp$orden
   extra <- c(
@@ -76,13 +52,6 @@ describir_especificacion <- function(esp) {
   if (length(extra) == 0) base else paste(base, "+", paste(extra, collapse = " + "))
 }
 
-
-#' estimar_lambda()
-#' Devuelve el lambda de Box-Cox: el valor dado si es numérico o el de Guerrero si se pide.
-#' @param y Vector con la serie en la escala original.
-#' @param lambda Número o "guerrero".
-#' @param m Período estacional.
-#' @return Lambda numérico.
 estimar_lambda <- function(y, lambda = "guerrero", m = 12) {
   if (is.numeric(lambda)) {
     return(lambda)
@@ -90,12 +59,6 @@ estimar_lambda <- function(y, lambda = "guerrero", m = 12) {
   forecast::BoxCox.lambda(stats::ts(y, frequency = m), method = "guerrero")
 }
 
-
-#' formula_sarima()
-#' Construye la fórmula de fable para el SARIMA: transformación, constante, tendencia y órdenes.
-#' @param esp Objeto especificacion_sarima.
-#' @param lambda Lambda numérico de Box-Cox.
-#' @return Fórmula de R, p. ej. box_cox(y, 0) ~ 1 + trend() + pdq(0,0,0) + PDQ(0,0,1, period = 12).
 formula_sarima <- function(esp, lambda) {
   o <- as.integer(esp$orden)
   terminos <- c(
@@ -110,23 +73,11 @@ formula_sarima <- function(esp, lambda) {
                             paste(terminos, collapse = " + ")))
 }
 
-
-#' modelo_sarima()
-#' Define el modelo ARIMA de fable con la especificación dada, estimado por máxima verosimilitud.
-#' @param esp Objeto especificacion_sarima.
-#' @param lambda Lambda numérico de Box-Cox.
-#' @return Definición de modelo para usar dentro de fabletools::model().
 modelo_sarima <- function(esp, lambda) {
   f <- formula_sarima(esp, lambda)
   ARIMA(!!f, method = "ML")
 }
 
-
-#' serie_transformada()
-#' Aplica Box-Cox a la serie y la devuelve como objeto ts mensual.
-#' @param serie tsibble con columnas mes e y.
-#' @param lambda Lambda numérico de Box-Cox.
-#' @return Objeto ts con frecuencia 12.
 serie_transformada <- function(serie, lambda) {
   inicio <- as.Date(min(serie$mes))
   stats::ts(forecast::BoxCox(serie$y, lambda), frequency = 12,
@@ -134,12 +85,6 @@ serie_transformada <- function(serie, lambda) {
                       as.integer(format(inicio, "%m"))))
 }
 
-
-#' pruebas_raiz_unitaria()
-#' Aplica ADF, PP y KPSS a la serie en niveles y con las diferencias regular,
-#' estacional y ambas. En niveles la KPSS tiene como nula la estacionariedad en tendencia.
-#' @param z Serie transformada (ts mensual).
-#' @return tibble con una fila por versión de la serie, estadísticos, valores p y lectura.
 pruebas_raiz_unitaria <- function(z) {
   versiones <- list(
     "Niveles"                       = z,
@@ -171,11 +116,6 @@ pruebas_raiz_unitaria <- function(z) {
   })
 }
 
-
-#' pruebas_estacionales()
-#' Calcula cuántas diferencias estacionales (D) sugieren tres pruebas: seas, OCSB y Canova-Hansen.
-#' @param z Serie transformada (ts mensual).
-#' @return tibble con la prueba y el D sugerido.
 pruebas_estacionales <- function(z) {
   tibble(
     prueba = c("Fuerza estacional (seas)", "OCSB", "Canova-Hansen"),
@@ -187,12 +127,6 @@ pruebas_estacionales <- function(z) {
   )
 }
 
-
-#' prueba_efectos_mensuales()
-#' Prueba F de los once efectos mensuales sobre la serie con tendencia lineal.
-#' @param z Serie transformada (ts mensual).
-#' @return tibble con F, grados de libertad, valor p, R2 con y sin meses, amplitud estacional
-#'   y el valor p de KPSS sobre los residuos.
 prueba_efectos_mensuales <- function(z) {
   t <- seq_along(z)
   mes <- factor(stats::cycle(z))
@@ -204,7 +138,7 @@ prueba_efectos_mensuales <- function(z) {
     F = a$F[2],
     gl_num = a$Df[2],
     gl_den = a$Res.Df[2],
-    p_valor = a$`Pr(>F)`[2],
+    p_valor = a[["Pr(>F)"]][2],
     r2_tendencia = summary(sin_meses)$r.squared,
     r2_tendencia_y_meses = summary(con_meses)$r.squared,
     amplitud_estacional = diff(range(c(0, stats::coef(con_meses)[grep("^mes", names(stats::coef(con_meses)))]))),
@@ -212,16 +146,6 @@ prueba_efectos_mensuales <- function(z) {
   )
 }
 
-
-#' decidir_integracion()
-#' Decide d, D, la tendencia y el tipo de estacionalidad a partir de las pruebas del OE1:
-#' d = 0 si en niveles ADF rechaza y KPSS no rechaza; D = 1 si al menos dos de tres pruebas estacionales lo piden;
-#' efectos mensuales fijos si D = 0 y la prueba F es significativa.
-#' @param raiz Salida de pruebas_raiz_unitaria().
-#' @param estacionales Salida de pruebas_estacionales().
-#' @param efectos Salida de prueba_efectos_mensuales().
-#' @param alfa Nivel de significancia.
-#' @return Lista con d, D, tendencia, estacionalidad y un texto que justifica la decisión.
 decidir_integracion <- function(raiz, estacionales, efectos, alfa = 0.05) {
   niveles <- filter(raiz, version == "Niveles")
   estacionaria_tendencia <- niveles$adf_p < alfa && niveles$kpss_p >= alfa
@@ -249,13 +173,6 @@ decidir_integracion <- function(raiz, estacionales, efectos, alfa = 0.05) {
        texto = texto)
 }
 
-
-#' graficar_serie_acf()
-#' Grafica una serie junto con su ACF y PACF hasta el rezago 36.
-#' @param z Serie (ts mensual).
-#' @param titulo Título del gráfico de la serie.
-#' @param unidad Etiqueta del eje vertical.
-#' @return Figura (patchwork).
 graficar_serie_acf <- function(z, titulo, unidad) {
   datos <- tibble(mes = as.Date(stats::time(z) |> zoo_a_fecha()), valor = as.numeric(z))
   p_serie <- ggplot(datos, aes(mes, valor)) +
@@ -271,24 +188,12 @@ graficar_serie_acf <- function(z, titulo, unidad) {
   p_serie / (p_acf | p_pacf) + patchwork::plot_layout(heights = c(1.2, 1))
 }
 
-
-#' zoo_a_fecha()
-#' Convierte el tiempo decimal de un ts mensual (p. ej. 2014.083) en la fecha del primer día del mes.
-#' @param tiempo Vector numérico de stats::time().
-#' @return Vector Date.
 zoo_a_fecha <- function(tiempo) {
   anio <- floor(tiempo + 1e-8)
   mes <- round((tiempo - anio) * 12) + 1
   as.Date(sprintf("%d-%02d-01", as.integer(anio), as.integer(mes)))
 }
 
-
-#' analisis_oe1()
-#' Ejecuta el OE1 completo sobre el entrenamiento: lambda, pruebas de raíz unitaria,
-#' pruebas estacionales, efectos mensuales, decisión de integración y figuras de identificación.
-#' @param entrenamiento tsibble del tramo de entrenamiento.
-#' @param lambda Número o "guerrero".
-#' @return Lista con lambda, tablas de pruebas, decisión y dos figuras.
 analisis_oe1 <- function(entrenamiento, lambda = "guerrero") {
   lam <- estimar_lambda(entrenamiento$y, lambda)
   z <- serie_transformada(entrenamiento, lam)
@@ -324,14 +229,6 @@ analisis_oe1 <- function(entrenamiento, lambda = "guerrero") {
   )
 }
 
-
-#' rejilla_candidatos()
-#' Genera todas las especificaciones candidatas del OE2 con los órdenes de integración ya decididos.
-#' @param decision Salida de decidir_integracion().
-#' @param p_max,q_max Órdenes máximos AR y MA no estacionales.
-#' @param P_max,Q_max Órdenes máximos AR y MA estacionales.
-#' @param lambda Lambda de Box-Cox común a todos los candidatos.
-#' @return Lista de objetos especificacion_sarima.
 rejilla_candidatos <- function(decision, p_max = 2, q_max = 2, P_max = 1,
                                Q_max = 1, lambda = "guerrero") {
   rejilla <- expand_grid(p = 0:p_max, q = 0:q_max, P = 0:P_max, Q = 0:Q_max)
@@ -343,25 +240,11 @@ rejilla_candidatos <- function(decision, p_max = 2, q_max = 2, P_max = 1,
   })
 }
 
-
-#' raiz_ma_minima()
-#' Calcula el menor módulo de las raíces del polinomio MA de un ajuste.
-#' Un valor cercano a 1 indica que el MA está en el borde de la invertibilidad.
-#' @param ajuste Mable con un modelo ARIMA estimado.
-#' @return Número; Inf si el modelo no tiene parte MA.
 raiz_ma_minima <- function(ajuste) {
   raices <- glance(ajuste)$ma_roots[[1]]
   if (length(raices) == 0) Inf else min(Mod(raices))
 }
 
-
-#' ljung_box()
-#' Prueba de Ljung-Box sobre los residuos (o sobre sus cuadrados, que es la prueba de McLeod-Li).
-#' Los grados de libertad descuentan los parámetros ARMA estimados.
-#' @param ajuste Mable con un modelo ARIMA estimado.
-#' @param rezagos Número de rezagos de la prueba.
-#' @param al_cuadrado Si TRUE usa los residuos al cuadrado (McLeod-Li).
-#' @return Objeto htest de stats::Box.test().
 ljung_box <- function(ajuste, rezagos = 24, al_cuadrado = FALSE) {
   res <- augment(ajuste)$.innov
   res <- res[!is.na(res)]
@@ -370,14 +253,6 @@ ljung_box <- function(ajuste, rezagos = 24, al_cuadrado = FALSE) {
   stats::Box.test(x, lag = rezagos, type = "Ljung-Box", fitdf = n_par)
 }
 
-
-#' ajustar_candidatos()
-#' Estima todos los candidatos sobre el entrenamiento y resume cada uno: AICc, Ljung-Box y raíz MA mínima.
-#' @param entrenamiento tsibble del tramo de entrenamiento.
-#' @param candidatos Lista de especificaciones (salida de rejilla_candidatos()).
-#' @param lambda Lambda numérico de Box-Cox.
-#' @return tibble ordenado por AICc, con las columnas residuos_blancos, ma_casi_no_invertible
-#'   (raíz MA < 1,01) y delta_AICc.
 ajustar_candidatos <- function(entrenamiento, candidatos, lambda) {
   map_dfr(seq_along(candidatos), function(i) {
     esp <- candidatos[[i]]
@@ -413,13 +288,6 @@ ajustar_candidatos <- function(entrenamiento, candidatos, lambda) {
     arrange(AICc)
 }
 
-
-#' seleccionar_candidato()
-#' Aplica el protocolo de especificación: el menor AICc entre los candidatos con residuos
-#' incorrelados (Ljung-Box, p >= 0,05) y MA invertible.
-#' @param tabla Salida de ajustar_candidatos().
-#' @param candidatos Lista de especificaciones usada en ajustar_candidatos().
-#' @return Lista con la especificación elegida, su fila de la tabla y el texto del protocolo.
 seleccionar_candidato <- function(tabla, candidatos) {
   validos <- filter(tabla, estimado, residuos_blancos, !ma_casi_no_invertible)
   if (nrow(validos) == 0) {
@@ -440,11 +308,6 @@ seleccionar_candidato <- function(tabla, candidatos) {
   list(especificacion = candidatos[[fila$id]], fila = fila, texto = texto)
 }
 
-
-#' tabla_coeficientes()
-#' Tabla de coeficientes con error estándar, estadístico z, valor p e IC del 95 % de Wald.
-#' @param ajuste Mable con un modelo estimado.
-#' @return tibble con una fila por coeficiente.
 tabla_coeficientes <- function(ajuste) {
   tidy(ajuste) |>
     transmute(
@@ -458,11 +321,6 @@ tabla_coeficientes <- function(ajuste) {
     )
 }
 
-
-#' diagnostico_residuos()
-#' Pruebas sobre los residuos: Ljung-Box (12 y 24 rezagos), McLeod-Li, Shapiro-Wilk y Jarque-Bera.
-#' @param ajuste Mable con un modelo ARIMA estimado.
-#' @return tibble con prueba, supuesto, estadístico, grados de libertad, valor p y conclusión al 5 %.
 diagnostico_residuos <- function(ajuste) {
   res <- augment(ajuste)$.innov
   res <- res[!is.na(res)]
@@ -484,13 +342,6 @@ diagnostico_residuos <- function(ajuste) {
     mutate(conclusion = if_else(p_valor >= 0.05, "No se rechaza", "Se rechaza"))
 }
 
-
-#' graficar_residuos()
-#' Figura de diagnóstico de residuos: serie en el tiempo con bandas de +-3 desviaciones,
-#' ACF, histograma con la densidad normal y gráfico QQ.
-#' @param ajuste Mable con un modelo estimado.
-#' @param titulo Título general de la figura.
-#' @return Figura (patchwork).
 graficar_residuos <- function(ajuste, titulo) {
   datos <- augment(ajuste) |> as_tibble() |>
     transmute(mes = as.Date(mes), residuo = .innov) |>
@@ -521,12 +372,6 @@ graficar_residuos <- function(ajuste, titulo) {
     patchwork::plot_annotation(title = titulo)
 }
 
-
-#' atipicos_residuos()
-#' Marca como atípicos los meses con residuo estandarizado mayor que `umbral` en valor absoluto.
-#' @param ajuste Mable con un modelo estimado.
-#' @param umbral Umbral en desviaciones estándar.
-#' @return tibble con mes, valor observado, residuo y residuo estandarizado de los atípicos.
 atipicos_residuos <- function(ajuste, umbral = 3) {
   augment(ajuste) |> as_tibble() |>
     filter(!is.na(.innov)) |>
@@ -535,12 +380,6 @@ atipicos_residuos <- function(ajuste, umbral = 3) {
     transmute(mes, y, residuo = .innov, residuo_estandarizado)
 }
 
-
-#' resumir_pronostico()
-#' Convierte un pronóstico de fable en tabla: media e intervalos al 80 % y al 95 %, por horizonte.
-#' @param fc Objeto fable (salida de forecast()).
-#' @param tipo Etiqueta del tipo de intervalo ("parametrico" o "bootstrap").
-#' @return tibble con modelo, tipo, fecha, media, l80, u80, l95, u95 y h.
 resumir_pronostico <- function(fc, tipo) {
   dist <- fc[["y"]]
   tibble(
@@ -558,13 +397,6 @@ resumir_pronostico <- function(fc, tipo) {
     ungroup()
 }
 
-
-#' pronostico_bootstrap()
-#' Pronostica el SARIMA por bootstrap de residuos con B trayectorias.
-#' @param ajustes Mable que contiene la columna sarima.
-#' @param h_max Horizonte máximo.
-#' @param B Número de trayectorias bootstrap.
-#' @return Objeto fable con la distribución simulada.
 pronostico_bootstrap <- function(ajustes, h_max, B) {
   solo_sarima <- select(ajustes, sarima)
   if (exists("bootstrap_iid", envir = asNamespace("fabletools"))) {
@@ -576,16 +408,6 @@ pronostico_bootstrap <- function(ajustes, h_max, B) {
   }
 }
 
-
-#' pronostico_final()
-#' Reestima el modelo con toda la serie y pronostica h_max meses, con intervalos gaussianos
-#' y por bootstrap. Fija la semilla antes del bootstrap para que el resultado sea reproducible.
-#' @param serie tsibble con la serie completa (o hasta la fecha de corte).
-#' @param esp Especificación elegida en el OE2.
-#' @param h_max Horizonte máximo.
-#' @param B Número de trayectorias bootstrap.
-#' @param semilla Semilla del generador aleatorio.
-#' @return Lista con la tabla del pronóstico (incluye los anchos de banda), el ajuste y el lambda.
 pronostico_final <- function(serie, esp, h_max = 3, B = 1000, semilla = 20261120) {
   lam <- estimar_lambda(serie$y, esp$lambda)
   ajuste <- model(serie, sarima = modelo_sarima(esp, lam))
@@ -598,14 +420,6 @@ pronostico_final <- function(serie, esp, h_max = 3, B = 1000, semilla = 20261120
   list(tabla = tabla, ajuste = ajuste, lambda = lam)
 }
 
-
-#' graficar_pronostico()
-#' Grafica los últimos meses observados y el pronóstico con bandas al 80 % y al 95 %,
-#' en un panel para el intervalo gaussiano y otro para el bootstrap.
-#' @param serie tsibble con la serie observada.
-#' @param tabla Tabla de pronóstico (salida de pronostico_final()$tabla).
-#' @param meses_historia Número de meses observados que se muestran.
-#' @return Figura de ggplot.
 graficar_pronostico <- function(serie, tabla, meses_historia = 36) {
   historia <- as_tibble(serie) |>
     slice_tail(n = meses_historia) |>
@@ -630,20 +444,6 @@ graficar_pronostico <- function(serie, tabla, meses_historia = 36) {
     theme(legend.position = "none")
 }
 
-
-#' ejecutar_modelado()
-#' Ejecuta el OE1 y el OE2 de principio a fin: análisis de identificación, selección del modelo,
-#' coeficientes, diagnóstico, atípicos y pronóstico final; guarda tablas en salidas/tablas/
-#' y figuras en salidas/figuras/.
-#' @param serie tsibble con la serie completa.
-#' @param dir_salidas Carpeta raíz de las salidas.
-#' @param fin Último mes del entrenamiento (yearmonth).
-#' @param especificacion Especificación fija opcional; si es NULL se selecciona por el protocolo.
-#' @param lambda Número o "guerrero". Por defecto 0 (logaritmo), la transformación decidida en el OE1.
-#' @param h_max Horizonte máximo del pronóstico final.
-#' @param B Número de trayectorias bootstrap.
-#' @param semilla Semilla del generador aleatorio.
-#' @return Lista (invisible) con la especificación elegida, las tablas, el ajuste y las figuras.
 ejecutar_modelado <- function(serie, dir_salidas = "salidas",
                               fin = FIN_ENTRENAMIENTO, especificacion = NULL,
                               lambda = 0, h_max = 3, B = 1000,

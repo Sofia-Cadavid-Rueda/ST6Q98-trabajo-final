@@ -380,3 +380,48 @@ ejecutar_validacion <- function(serie, esp, dir_salidas = "salidas",
     atipicos = sens$atipicos, figura = figura
   ))
 }
+
+sensibilidad_ampliada <- function(pronos, sens_base, n_peores = 3) {
+  fila <- function(p, etiqueta, excluir = NULL) {
+    metricas_por_horizonte(p, excluir_fechas = excluir) |>
+      mutate(modelo = as.character(modelo)) |>
+      select(h, modelo, MASE, n_origenes) |>
+      pivot_wider(names_from = modelo, values_from = MASE) |>
+      mutate(configuracion = etiqueta, .before = 1)
+  }
+  
+  base_desl <- sens_base |>
+    filter(!grepl("^Sin at", configuracion)) |>
+    select(configuracion, h, n_origenes, sarima, holt_winters, naive_estacional)
+  
+  peores <- pronos |>
+    filter(tipo == "parametrico", modelo == "sarima") |>
+    group_by(fecha) |>
+    summarise(e_max = max(abs(error_escalado)), .groups = "drop") |>
+    slice_max(e_max, n = n_peores) |>
+    pull(fecha) |>
+    sort()
+  
+  origenes <- sort(unique(pronos$origen))
+  corte <- origenes[ceiling(length(origenes) / 2)]
+  p1 <- filter(pronos, origen <= corte)
+  p2 <- filter(pronos, origen > corte)
+  rango <- function(p) paste(format(min(p$fecha_origen)), "a", format(max(p$fecha_origen)))
+  
+  tabla <- bind_rows(
+    base_desl,
+    fila(pronos, sprintf("Sin los %d meses de mayor error (%s)", n_peores,
+                         paste(format(peores), collapse = ", ")), excluir = peores),
+    fila(p1, paste0("Subperiodo 1: orígenes ", rango(p1))),
+    fila(p2, paste0("Subperiodo 2: orígenes ", rango(p2)))
+  ) |>
+    mutate(
+      razon_vs_naive = sarima / naive_estacional,
+      razon_vs_hw    = sarima / holt_winters,
+      sarima_gana_a_ambos = sarima < naive_estacional & sarima < holt_winters
+    )
+  
+  list(tabla = tabla, peores_meses = peores,
+       subperiodo1 = range(p1$fecha_origen), subperiodo2 = range(p2$fecha_origen),
+       n_subperiodos = c(dplyr::n_distinct(p1$origen), dplyr::n_distinct(p2$origen)))
+}
