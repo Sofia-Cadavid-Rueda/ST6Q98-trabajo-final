@@ -1,10 +1,3 @@
-# R/05-identificacion.R
-# Funciones del OE1 que usa el informe (informe/trabajo_final.qmd, pasos 1 a 5):
-# variabilidad frente al nivel, lambda de Box-Cox por perfil, ordenes de integracion,
-# ACF y PACF, y prueba de efectos mensuales. Todas trabajan solo con el tramo de
-# entrenamiento que se les pase.
-
-
 suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
@@ -12,28 +5,9 @@ suppressPackageStartupMessages({
 })
 
 
-
-
-#' fm()
-#' Formatea un número con coma decimal para el texto y las tablas del informe.
-#' @param x Número o vector numérico.
-#' @param d Decimales.
-#' @return Texto.
 fm <- function(x, d = 2) format(round(x, d), nsmall = d, decimal.mark = ",")
 
 
-
-
-# ---------------------------------------------------------------------------
-# Paso 1. Variabilidad frente al nivel
-# ---------------------------------------------------------------------------
-
-
-#' resumen_anual()
-#' Media, desviación estándar y coeficiente de variación de cada año calendario completo
-#' (los años con menos de 12 meses se excluyen).
-#' @param entrenamiento tsibble con columnas mes e y.
-#' @return tibble con anio, n, media, desv y cv.
 resumen_anual <- function(entrenamiento) {
   entrenamiento |>
     as.data.frame() |>
@@ -45,20 +19,12 @@ resumen_anual <- function(entrenamiento) {
 }
 
 
-#' graficar_variabilidad_nivel()
-#' Paso 1. Grafica la serie y la relación entre la desviación estándar anual y el nivel;
-#' ajusta log(desv) = a + b log(media). Si b ~ 0 la variabilidad no depende del nivel;
-#' si b ~ 1 es proporcional al nivel (serie multiplicativa).
-#' @param entrenamiento tsibble del tramo de entrenamiento.
-#' @return Lista con la figura, el resumen anual, la pendiente b, su IC del 95 % y la correlación.
 graficar_variabilidad_nivel <- function(entrenamiento) {
   datos <- entrenamiento |> as.data.frame() |>
     transmute(mes = as.Date(mes), y)
   ra <- resumen_anual(entrenamiento)
   
   
-  # pendiente de log(desv) sobre log(media): si b ~ 0 la variabilidad no depende
-  # del nivel; si b ~ 1 es proporcional al nivel (serie multiplicativa).
   ajuste <- lm(log(desv) ~ log(media), data = ra)
   b  <- unname(coef(ajuste)[2])
   ic <- unname(confint(ajuste)[2, ])
@@ -104,19 +70,6 @@ graficar_variabilidad_nivel <- function(entrenamiento) {
 }
 
 
-
-
-# ---------------------------------------------------------------------------
-# Paso 2. Lambda de Box-Cox con el perfil G(lambda)
-# ---------------------------------------------------------------------------
-
-
-#' G_lambda()
-#' Paso 2. Log-verosimilitud perfilada de Box-Cox para un lambda, con el jacobiano incluido.
-#' @param lambda Valor de lambda.
-#' @param y Serie en la escala original (positiva).
-#' @param Xd Matriz de diseño de la regresión (salida de matriz_diseno()).
-#' @return Valor de G(lambda).
 G_lambda <- function(lambda, y, Xd) {
   z <- if (abs(lambda) < 1e-8) log(y) else (y^lambda - 1) / lambda
   rss <- sum(stats::lm.fit(Xd, z)$residuals^2)
@@ -125,11 +78,6 @@ G_lambda <- function(lambda, y, Xd) {
 }
 
 
-#' matriz_diseno()
-#' Matriz de diseño de la regresión que usa el perfil de Box-Cox.
-#' @param entrenamiento tsibble con columnas mes e y.
-#' @param regresores "tendencia_mes" (tendencia y efectos mensuales), "tendencia" o "media".
-#' @return Matriz de diseño.
 matriz_diseno <- function(entrenamiento, regresores = c("tendencia_mes", "tendencia", "media")) {
   regresores <- match.arg(regresores)
   n <- nrow(entrenamiento)
@@ -142,14 +90,6 @@ matriz_diseno <- function(entrenamiento, regresores = c("tendencia_mes", "tenden
 }
 
 
-#' perfil_boxcox()
-#' Paso 2. Estima lambda maximizando G(lambda) y construye su IC del 95 % por razón de
-#' verosimilitud: los lambda con G >= G(lambda*) - qchisq(0,95; 1)/2.
-#' @param entrenamiento tsibble del tramo de entrenamiento.
-#' @param regresores Regresión usada en el perfil (ver matriz_diseno()).
-#' @param rejilla Valores de lambda donde se evalúa el perfil.
-#' @param nivel Nivel del intervalo.
-#' @return Lista con lambda, G máximo, corte, IC, perfil, regresores y n.
 perfil_boxcox <- function(entrenamiento, regresores = "tendencia_mes",
                           rejilla = seq(-2, 2, by = 0.005), nivel = 0.95) {
   if (any(entrenamiento$y <= 0)) stop("Box-Cox exige y > 0.")
@@ -163,7 +103,7 @@ perfil_boxcox <- function(entrenamiento, regresores = "tendencia_mes",
   G_max   <- opt$objective
   
   
-  corte <- G_max - stats::qchisq(nivel, df = 1) / 2     # razon de verosimilitud
+  corte <- G_max - stats::qchisq(nivel, df = 1) / 2
   perfil <- tibble::tibble(lambda = rejilla,
                            G = vapply(rejilla, G_lambda, numeric(1), y = y, Xd = X))
   dentro <- perfil$lambda[perfil$G >= corte]
@@ -176,11 +116,6 @@ perfil_boxcox <- function(entrenamiento, regresores = "tendencia_mes",
 }
 
 
-#' graficar_perfil_boxcox()
-#' Grafica el perfil G(lambda) con su IC del 95 % y, si se da, el lambda de Guerrero.
-#' @param pb Salida de perfil_boxcox().
-#' @param lambda_guerrero Lambda de Guerrero para comparar (opcional).
-#' @return Figura de ggplot.
 graficar_perfil_boxcox <- function(pb, lambda_guerrero = NULL) {
   p <- ggplot(pb$perfil, aes(lambda, G)) +
     annotate("rect", xmin = pb$ic["inf"], xmax = pb$ic["sup"],
@@ -209,42 +144,19 @@ graficar_perfil_boxcox <- function(pb, lambda_guerrero = NULL) {
 }
 
 
-# ---------------------------------------------------------------------------
-# Paso 3. Ordenes de integracion con ADF, PP y KPSS
-# ---------------------------------------------------------------------------
-
-
-#' fp()
-#' Formatea un valor p con coma decimal y respeta los topes de tseries, que acota el p
-#' entre 0,01 y 0,99 (ADF, PP) o entre 0,01 y 0,10 (KPSS). Usa notación matemática para
-#' que los signos de menor y mayor o igual se vean en HTML y en PDF.
-#' @param p Valor p.
-#' @param techo Tope superior de la tabla de la prueba.
-#' @return Texto.
 fp <- function(p, techo = 0.99) {
   if (is.na(p)) return("—")
-  # Notacion matematica: se ve bien en HTML y en PDF (la fuente de LaTeX no
-  # tiene los caracteres sueltos de menor o igual y mayor o igual)
+  
+  
   if (p <= 0.01) return("$\\leq 0{,}01$")
   if (p >= techo) return(paste0("$\\geq ", sub(",", "{,}", fm(techo), fixed = TRUE), "$"))
   fm(p, 3)
 }
 
 
-#' fm_mat()
-#' Número con coma decimal en notación matemática, para que el signo menos no se separe
-#' del número en tablas angostas del PDF.
-#' @param x Número.
-#' @param d Decimales.
-#' @return Texto.
 fm_mat <- function(x, d = 2) paste0("$", gsub(",", "{,}", trimws(fm(x, d)), fixed = TRUE), "$")
 
 
-#' serie_ts()
-#' Aplica Box-Cox (logaritmo si lambda = 0) y devuelve la serie como objeto ts mensual.
-#' @param entrenamiento tsibble con columnas mes e y.
-#' @param lambda Lambda de Box-Cox.
-#' @return Objeto ts con frecuencia 12.
 serie_ts <- function(entrenamiento, lambda) {
   y <- entrenamiento$y
   z <- if (abs(lambda) < 1e-8) log(y) else (y^lambda - 1) / lambda
@@ -254,11 +166,6 @@ serie_ts <- function(entrenamiento, lambda) {
 }
 
 
-#' versiones_serie()
-#' Paso 3. Las cuatro combinaciones de diferencias que se prueban, de menos a más:
-#' niveles, diferencia regular, diferencia estacional y ambas.
-#' @param z Serie transformada (ts mensual).
-#' @return Lista de cuatro elementos con nombre, d, D y la serie x.
 versiones_serie <- function(z) {
   list(
     list(nombre = "Niveles", d = 0, D = 0, x = z),
@@ -269,14 +176,6 @@ versiones_serie <- function(z) {
 }
 
 
-#' pruebas_estacionariedad()
-#' Paso 3. ADF, PP y KPSS sobre cada versión de la serie. En niveles, ADF y PP incluyen
-#' tendencia y la KPSS tiene como nula la estacionariedad alrededor de una tendencia; así se
-#' distingue una tendencia determinística (d = 0) de una raíz unitaria (d = 1).
-#' @param z Serie transformada (ts mensual).
-#' @param alfa Nivel de significancia.
-#' @return tibble con una fila por versión: estadísticos, valores p y si es estacionaria
-#'   (ADF y PP rechazan y KPSS no rechaza).
 pruebas_estacionariedad <- function(z, alfa = 0.05) {
   purrr::map_dfr(versiones_serie(z), function(v) {
     nula <- if (v$d == 0 && v$D == 0) "Trend" else "Level"
@@ -295,11 +194,6 @@ pruebas_estacionariedad <- function(z, alfa = 0.05) {
 }
 
 
-#' decidir_diferencias()
-#' Paso 3. Regla de decisión: la menor diferenciación en la que las tres pruebas coinciden
-#' en estacionariedad.
-#' @param tabla Salida de pruebas_estacionariedad().
-#' @return Fila de la tabla con la versión elegida (d y D).
 decidir_diferencias <- function(tabla) {
   candidatas <- tabla |> filter(estacionaria) |> arrange(d + D, desc(d))
   if (nrow(candidatas) == 0) {
@@ -310,11 +204,6 @@ decidir_diferencias <- function(tabla) {
 }
 
 
-#' pruebas_raiz_estacional()
-#' Paso 3. Complemento para D: pruebas OCSB y Canova-Hansen (Canova-Hansen requiere el
-#' paquete uroot en versiones recientes de forecast).
-#' @param z Serie transformada (ts mensual).
-#' @return tibble con la prueba, su hipótesis nula y el D sugerido.
 pruebas_raiz_estacional <- function(z) {
   tibble::tibble(
     Prueba = c("OCSB (Osborn, Chui, Smith y Birchenhall)", "Canova-Hansen"),
@@ -324,17 +213,14 @@ pruebas_raiz_estacional <- function(z) {
 }
 
 
-#' graficar_versiones()
-#' Paso 3. Grafica las cuatro versiones de la serie transformada.
-#' @param z Serie transformada (ts mensual).
-#' @return Figura de ggplot.
 graficar_versiones <- function(z) {
   datos <- purrr::map_dfr(versiones_serie(z), function(v) {
     tibble::tibble(version = sprintf("%s (d = %d, D = %d)", v$nombre, v$d, v$D),
                    mes = fecha_ts(v$x), valor = as.numeric(v$x))
   })
   datos$version <- factor(datos$version, levels = unique(datos$version))
-  # Linea en cero solo en las versiones diferenciadas (en niveles aplasta la serie)
+  
+  
   ceros <- tibble::tibble(version = factor(levels(datos$version)[-1], levels = levels(datos$version)))
   ggplot(datos, aes(mes, valor)) +
     geom_hline(data = ceros, aes(yintercept = 0), colour = "grey55", linewidth = 0.3) +
@@ -347,10 +233,6 @@ graficar_versiones <- function(z) {
 }
 
 
-#' fecha_ts()
-#' Fechas (primer día del mes) de un ts mensual.
-#' @param x Objeto ts mensual.
-#' @return Vector Date.
 fecha_ts <- function(x) {
   tiempo <- as.numeric(stats::time(x))
   anio <- floor(tiempo + 1e-8)
@@ -359,20 +241,6 @@ fecha_ts <- function(x) {
 }
 
 
-
-
-# ---------------------------------------------------------------------------
-# Paso 4. ACF y PACF de la serie estacionaria
-# ---------------------------------------------------------------------------
-
-
-#' serie_estacionaria()
-#' Paso 4. Versión estacionaria de la serie según la decisión del paso 3. Con d = 0 la
-#' tendencia es determinística y se quita con una regresión lineal; los efectos mensuales
-#' no se quitan, para que la ACF muestre si queda estacionalidad.
-#' @param z Serie transformada (ts mensual).
-#' @param d,D Órdenes de diferenciación regular y estacional.
-#' @return Objeto ts.
 serie_estacionaria <- function(z, d, D) {
   x <- z
   if (D == 1) x <- diff(x, lag = 12)
@@ -385,12 +253,6 @@ serie_estacionaria <- function(z, d, D) {
 }
 
 
-#' acf_pacf_tabla()
-#' Paso 4. ACF y PACF muestrales hasta rezago_max, con la banda +-1,96/sqrt(n) y la marca
-#' de los rezagos estacionales (múltiplos de 12).
-#' @param x Serie estacionaria (ts).
-#' @param rezago_max Rezago máximo.
-#' @return tibble con rezago, acf, pacf, banda y si cada valor es significativo.
 acf_pacf_tabla <- function(x, rezago_max = 36) {
   n <- length(x)
   tibble::tibble(
@@ -404,12 +266,6 @@ acf_pacf_tabla <- function(x, rezago_max = 36) {
 }
 
 
-#' graficar_acf_pacf()
-#' Paso 4. Grafica la serie a identificar con su ACF y PACF; los rezagos estacionales en naranja.
-#' @param x Serie estacionaria (ts).
-#' @param titulo Título del gráfico de la serie.
-#' @param rezago_max Rezago máximo.
-#' @return Lista con la figura y la tabla de acf_pacf_tabla().
 graficar_acf_pacf <- function(x, titulo, rezago_max = 36) {
   tab <- acf_pacf_tabla(x, rezago_max)
   datos <- tibble::tibble(mes = fecha_ts(x), valor = as.numeric(x))
@@ -441,10 +297,6 @@ graficar_acf_pacf <- function(x, titulo, rezago_max = 36) {
 }
 
 
-#' lista_rezagos()
-#' Escribe una lista de rezagos en texto ("7, 11 y 32"; "ninguno" si está vacía).
-#' @param r Vector de rezagos.
-#' @return Texto.
 lista_rezagos <- function(r) {
   if (length(r) == 0) return("ninguno")
   if (length(r) == 1) return(as.character(r))
@@ -452,34 +304,17 @@ lista_rezagos <- function(r) {
 }
 
 
-
-
-# ---------------------------------------------------------------------------
-# Paso 5. Prueba F de efectos mensuales
-# ---------------------------------------------------------------------------
-
-
-# Nombres de los meses para tablas, figuras y texto
 MESES <- c("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
 MESES_LARGOS <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                   "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
 
-#' mes_texto()
-#' Escribe un mes en palabras, p. ej. "julio de 2023".
-#' @param x Mes (yearmonth o fecha).
-#' @return Texto.
 mes_texto <- function(x) {
   f <- as.Date(tsibble::yearmonth(x))
   paste(MESES_LARGOS[as.integer(format(f, "%m"))], "de", format(f, "%Y"))
 }
 
 
-#' meses_texto()
-#' Escribe varios meses en palabras: "agosto, septiembre y octubre de 2023" si son del mismo
-#' año, o cada uno con su año si no.
-#' @param x Vector de meses (yearmonth o fecha).
-#' @return Texto.
 meses_texto <- function(x) {
   f <- sort(as.Date(tsibble::yearmonth(x)))
   anios <- format(f, "%Y")
@@ -491,34 +326,28 @@ meses_texto <- function(x) {
 }
 
 
-#' prueba_f_efectos_mensuales()
-#' Paso 5. Prueba F de los once efectos mensuales sobre la versión de la serie elegida en el
-#' paso 3: con d = 0 se controla por la tendencia lineal; con d = 1 la variable es la serie
-#' diferenciada. Los efectos se miden como desviaciones del mes promedio (suman cero).
-#' Se llama distinto de prueba_efectos_mensuales() de R/03-modelos.R para no reemplazarla.
-#' @param z Serie transformada (ts mensual).
-#' @param d,D Órdenes de diferenciación del paso 3.
-#' @return Lista con la prueba F, la prueba de Ljung-Box de los residuos, los efectos (en %)
-#'   con su IC del 95 % y los datos usados (x, t, mes).
 prueba_f_efectos_mensuales <- function(z, d, D) {
   x <- z
   if (D == 1) x <- diff(x, lag = 12)
   if (d == 1) x <- diff(x)
-  t <- seq_along(x)
+  if (stats::frequency(x) != 12) stop("z debe ser una serie ts mensual (frequency = 12).", call. = FALSE)
+  tiempo <- seq_along(x)
   mes <- factor(stats::cycle(x), levels = 1:12, labels = MESES)
-  f0 <- if (d == 0) stats::lm(x ~ t) else stats::lm(x ~ 1)
-  f1 <- if (d == 0) stats::lm(x ~ t + mes, contrasts = list(mes = "contr.sum"))
-  else stats::lm(x ~ mes, contrasts = list(mes = "contr.sum"))
+  y_mod <- as.numeric(x)
+  f0 <- if (d == 0) stats::lm(y_mod ~ tiempo) else stats::lm(y_mod ~ 1)
+  f1 <- if (d == 0) stats::lm(y_mod ~ tiempo + mes, contrasts = list(mes = "contr.sum"))
+  else stats::lm(y_mod ~ mes, contrasts = list(mes = "contr.sum"))
   a <- stats::anova(f0, f1)
   
   
-  # Efecto de cada mes como desviacion del mes promedio (suman cero). En log,
-  # 100 * efecto es aproximadamente el porcentaje sobre el mes promedio.
-  b <- stats::coef(f1)[grep("^mes", names(stats::coef(f1)))]
-  V <- stats::vcov(f1)[names(b), names(b)]
-  L <- rbind(diag(11), rep(-1, 11))
-  ef <- as.numeric(L %*% b)
-  ee <- sqrt(diag(L %% V %% t(L)))
+  cf  <- stats::coef(f1)
+  idx <- grep("^mes", names(cf))
+  b   <- matrix(cf[idx], ncol = 1)
+  V   <- as.matrix(stats::vcov(f1))[idx, idx, drop = FALSE]
+  k   <- length(idx)
+  L   <- rbind(diag(k), rep(-1, k))
+  ef  <- as.numeric(L %*% b)
+  ee  <- sqrt(rowSums((L %*% V) * L))
   
   
   list(
@@ -528,19 +357,11 @@ prueba_f_efectos_mensuales <- function(z, d, D) {
                              efecto = 100 * ef,
                              inf = 100 * (ef - 1.96 * ee),
                              sup = 100 * (ef + 1.96 * ee)),
-    x = x, t = t, mes = mes
+    x = x, t = tiempo, mes = mes
   )
 }
 
 
-#' prueba_efectos_arma()
-#' Paso 5 (robustez). Razón de verosimilitud de los efectos mensuales con errores ARMA, que sí
-#' tiene en cuenta la autocorrelación de los residuos; se repite con varias especificaciones
-#' de los errores para que la conclusión no dependa de una sola.
-#' @param pe Salida de prueba_f_efectos_mensuales().
-#' @param d Orden de diferenciación regular.
-#' @param ordenes Lista de órdenes ARMA de los errores.
-#' @return tibble con el AICc con y sin meses, la razón de verosimilitud y su valor p.
 prueba_efectos_arma <- function(pe, d,
                                 ordenes = list(c(0, 0, 0), c(1, 0, 0), c(0, 0, 1),
                                                c(1, 0, 1), c(2, 0, 0))) {
@@ -561,11 +382,6 @@ prueba_efectos_arma <- function(pe, d,
 }
 
 
-#' graficar_efectos_mensuales()
-#' Paso 5. Grafica el efecto de cada mes (en % sobre el mes promedio) con su IC del 95 %.
-#' @param efectos Componente efectos de prueba_f_efectos_mensuales().
-#' @param p_valor Valor p de la prueba F conjunta.
-#' @return Figura de ggplot.
 graficar_efectos_mensuales <- function(efectos, p_valor) {
   ggplot(efectos, aes(mes, efecto)) +
     geom_hline(yintercept = 0, colour = "grey55", linewidth = 0.6) +
