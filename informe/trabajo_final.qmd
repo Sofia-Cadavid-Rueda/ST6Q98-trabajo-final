@@ -1,9 +1,19 @@
 ---
-title: "Informe"
+title: "Pronóstico de viajes mensuales en la plataforma de movilidad de Puerto Alondra"
+subtitle: "Trabajo final de Series de Tiempo · Equipo ST6Q98"
+author:
+  - Mariana Castaño Celis
+  - Sarah Catalina Criollo García
+  - Sofía Cadavid Rueda
+date: today
+date-format: "D [de] MMMM [de] YYYY"
 lang: es
 format:
   html:
     toc: true
+    toc-depth: 3
+    toc-location: left
+    toc-title: "Contenido"
     embed-resources: true
     format-links: false
   pdf:
@@ -1041,6 +1051,42 @@ tabla_cob("superior") |> kable(align = "clcc")
 
 
 `r if (!bil_ok) paste0('Los intervalos bilaterales del SARIMA son demasiado estrechos (@tbl-cobertura-bilateral): al 95 % cubren ', rango_txt(bil95_sar), ', por debajo de la banda de aceptación (', fm(0.95 - banda95), ' a 1,00), y al 80 % cubren ', rango_txt(bil80_sar), '. El bootstrap no corrige la brecha, lo que es coherente con que los residuos no rechazaron la normalidad: la subcobertura se explica más bien porque ningún intervalo incorpora la incertidumbre de los parámetros, porque la varianza del pronóstico no crece con el horizonte y por la mayor irregularidad del periodo de prueba.') else paste0('Los intervalos bilaterales del SARIMA son compatibles con lo prometido (@tbl-cobertura-bilateral): al 95 % cubren ', rango_txt(bil95_sar), ' y al 80 % ', rango_txt(bil80_sar), '.')` `r if (sup_sar_ok) paste0('El límite superior del SARIMA es compatible con su nominal en los ', num_h, ' horizontes (@tbl-cobertura-superior; ', fm(min(sup90_sar)), ' a ', fm(max(sup90_sar)), ' frente a 0,90): si la gerencia fija los conductores con ese límite, la demanda lo supera en cerca de ', fm(10 * (1 - mean(sup90_sar)), 1), ' de cada 10 meses.') else paste0('El límite superior del SARIMA no es compatible con su nominal en todos los horizontes (@tbl-cobertura-superior; ', fm(min(sup90_sar)), ' a ', fm(max(sup90_sar)), ' frente a 0,90).')` `r if (n_abajo > n_arriba) paste0('Los fallos son asimétricos, porque el valor observado cae más veces por debajo del intervalo al 80 % que por encima (', n_abajo, ' frente a ', n_arriba, '), es decir, el modelo tiende a sobreestimar, que es el error menos costoso para la gerencia.') else if (n_arriba > n_abajo) paste0('Los fallos son asimétricos, porque el valor observado cae más veces por encima del intervalo al 80 % que por debajo (', n_arriba, ' frente a ', n_abajo, '), es decir, el modelo tiende a subestimar, que es el error más costoso para la gerencia.') else ''` `r if (max(sup80_naive) < 0.5) 'El naive estacional es el peor calibrado: la demanda superó su límite superior al 90 % en más de la mitad de los meses.' else ''` `r if (bil_compat_por_modelo$modelo[1] == 'holt_winters') paste0('Holt-Winters tiene la mejor cobertura bilateral', if (!hw_sup_H_ok) paste0(', pero su límite superior queda fuera de la banda a ', H, ' meses.') else '.') else ''` Con `r N_or` orígenes estas proporciones tienen un error de muestreo apreciable, por lo que diferencias de un mes (`r fm(1 / N_or, 3)`) no son concluyentes.
+
+# Implementación
+
+La implementación tiene tres capas. Todas usan las mismas funciones de la carpeta `R/`, de modo que el informe, la aplicación y el repositorio dan los mismos números.
+
+**Capa 1: repositorio reproducible.** El repositorio tiene la estructura `datos/`, `R/`, `informe/`, `app/` y `salidas/`. Los scripts están numerados en el orden en que se usan: `01-descarga.R` (lectura de la serie), `02-limpieza.R` (validación y partición entrenamiento–prueba), `03-modelos.R` (especificación, estimación, diagnóstico y pronóstico del SARIMA), `04-validacion.R` (validación con origen móvil, MASE, cobertura, Diebold y Mariano y sensibilidad) y `05-identificacion.R` (pasos de la identificación del modelo: Box-Cox, estacionariedad, ACF/PACF y efectos mensuales). Cada función tiene un comentario que dice qué hace, qué recibe y qué devuelve. Las versiones de los paquetes quedan fijas con `renv`, así que basta clonar el repositorio y correr `renv::restore()` para tener el mismo entorno. Después, una sola instrucción reproduce todo el trabajo:
+
+```r
+source("ejecutar-todo.R")
+```
+
+Este script lee y valida la serie, guarda la serie procesada en `datos/procesados/` y renderiza el informe, que a su vez guarda todas las tablas y figuras en `salidas/`. La primera ejecución tarda entre 5 y 6 minutos por el bootstrap de la validación, y las siguientes cerca de un minuto, porque el informe reutiliza la caché. El bootstrap usa una semilla fija (20261120), de modo que cada ejecución da exactamente los mismos números que aparecen en este informe.
+
+**Capa 2: informe parametrizado.** El informe (`informe/trabajo_final.qmd`) no hace el análisis por su cuenta: carga y llama las funciones de `R/`. Tiene dos parámetros: `fecha_corte` (último mes de datos que se usa) y `horizonte` (número de meses a pronosticar). Con una sola instrucción se vuelve a generar todo el informe con otra fecha de corte:
+
+```
+quarto render informe/trabajo_final.qmd -P fecha_corte:2024-12-31
+```
+
+Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25 y el SARIMA sigue ganando a los dos referentes. El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.
+
+**Capa 3: aplicación Shiny.** La aplicación (`app/app.R`) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (@fig-app). Usa la especificación fija `MODELO_ELEGIDO` de `03-modelos.R` y las funciones `modelo_sarima()` y `resumir_pronostico()`, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la @tbl-pronostico. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Además, crece el riesgo si se pronostica a más de 3 meses, porque el trabajo solo se validó hasta ese horizonte, y por eso la aplicación muestra un aviso en ese caso. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (@tbl-comparacion-bandas). Las instrucciones para correrla están en `app/README.md`.
+
+![Aplicación de consulta del pronóstico, con datos hasta diciembre de 2025.](../app/captura-app.png){#fig-app width=95%}
+
+**Trazabilidad.** En la @tbl-trazabilidad se indica dónde se resuelve cada objetivo específico.
+
+| Objetivo | Archivos | Sección del informe |
+|---|---|---|
+| OE1. Identificación | `R/05-identificacion.R` | Solución del problema, pasos 1 a 5 |
+| OE2. Selección, estimación y diagnóstico | `R/03-modelos.R` | OE2 |
+| OE3. Precisión fuera de muestra | `R/04-validacion.R` | Validación, OE3 |
+| OE4. Cobertura de los intervalos | `R/04-validacion.R` | Validación, OE4 |
+| OE5. Implementación | `ejecutar-todo.R`, `informe/trabajo_final.qmd`, `app/` | Implementación |
+
+: Trazabilidad de los objetivos específicos. {#tbl-trazabilidad}
 
 
 # Referencias
