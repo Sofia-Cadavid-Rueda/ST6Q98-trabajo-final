@@ -83,9 +83,9 @@ val <- mods$ejecutar_validacion(serie, mod$especificacion,
                                 n_inicio = n_entrenamiento(serie), h_max = H)
 ```
 
-# Solución del problema
+# OE1. Identificación del modelo
 
-Todas las decisiones de esta sección usan **solo el tramo de entrenamiento**
+Todas las decisiones del OE1 y del OE2 usan **solo el tramo de entrenamiento**
 (`r format(min(as.Date(entrenamiento$mes)), "%m/%Y")` a
 `r format(max(as.Date(entrenamiento$mes)), "%m/%Y")`, $n = `r n_ent`$ meses),
 que es lo único que se conoce en el primer origen de la validación. Los meses
@@ -220,14 +220,14 @@ construir el intervalo.
 
 ## Paso 3. Órdenes de integración con ADF, PP y KPSS
 
-**Qué se busca.** Cuántas diferencias regulares de ($d$) y estacionales ($D$)
-necesita la serie transformada para ser estacionaria. Tambien apliacmos la diferenciacion de menos que
-deja una raíz unitaria; si se diferencia de más se introduce una raíz unitaria en la parte MA,
+**Qué se busca.** Cuántas diferencias regulares ($d$) y estacionales ($D$)
+necesita la serie transformada para ser estacionaria. Si se diferencia de menos
+queda una raíz unitaria; si se diferencia de más se introduce una raíz unitaria en la parte MA,
 que se ve como un coeficiente MA estimado cerca de $-1$.
 
 **Cómo se hace.**
 
-1. Tomamos la serie transformada $z_t$ del paso anterior(paso2) y construimos cuatro
+1. Tomamos la serie transformada $z_t$ del paso anterior (paso 2) y construimos cuatro
    versiones: en niveles ($d = 0, D = 0$), con diferencia regular
    $\nabla z_t = z_t - z_{t-1}$, con diferencia estacional
    $\nabla_{12} z_t = z_t - z_{t-12}$ y con ambas.
@@ -238,7 +238,7 @@ que se ve como un coeficiente MA estimado cerca de $-1$.
    - **KPSS**. $H_0$: la serie es estacionaria. Invierte la hipótesis de las dos
      anteriores, de modo que las tres juntas son más confiables que cada una.
 3. En niveles, ADF y PP incluyen tendencia lineal y la KPSS tiene como nula la
-   estacionariedad alrededor de una tendencia. Con estas pruebas se logra distingue una tendencia
+   estacionariedad alrededor de una tendencia. Con estas pruebas se logra distinguir una tendencia
    **determinística** (la serie oscila alrededor de una recta: $d = 0$) de una
    **raíz unitaria** (la serie deriva: $d = 1$).
 4. **Regla de decisión.** Elegimos la menor diferenciación en la que las tres
@@ -287,9 +287,9 @@ ur |>
 kable(ur_est, align = "llc")
 ```
 
-**Lectura.** Los resultados obetnidos en los niveles fueron:
+**Lectura.** Los resultados obtenidos en los niveles fueron:
 ADF da `r fm(niv$adf_est)` (p `r fp(niv$adf_p)`) y PP
-da p `r fp(niv$pp_p)`: `r if (niv$adf_p < 0.05 && niv$pp_p < 0.05) "con estos resultados vemos que las dos Pruebas rechazan la raíz unitaria" else "con estos resultados vemos que no hay evidencia suficiente para rechazar la raíz unitaria"`.
+da p `r fp(niv$pp_p)`: `r if (niv$adf_p < 0.05 && niv$pp_p < 0.05) "con estos resultados vemos que las dos pruebas rechazan la raíz unitaria" else "con estos resultados vemos que no hay evidencia suficiente para rechazar la raíz unitaria"`.
 La KPSS con nula de estacionariedad en tendencia da p
 `r fp(niv$kpss_p, techo = 0.10)`:
 `r if (niv$kpss_p >= 0.05) "no se rechaza que la serie sea estacionaria alrededor de una tendencia" else "se rechaza que la serie sea estacionaria alrededor de una tendencia"`.
@@ -298,7 +298,7 @@ Las pruebas estacionales sugieren $D = `r ur_est[["D sugerido"]][1]`$ (OCSB) y
 $D = `r ur_est[["D sugerido"]][2]`$ (Canova-Hansen),
 `r if (all(ur_est[["D sugerido"]] == D_ord)) "lo que confirma el resultado de la regla" else "lo que no coincide con la regla y debe discutirse"`.
 
-`r if (d_ord == 0 && any(ur$estacionaria & ur$d + ur$D > 0)) "Las versiones diferenciadas también salen nos dieron estacionarias, pero eso no justifica diferenciar: una serie estacionaria sigue siéndolo al diferenciarla, solo que con una raíz unitaria en la parte MA. Por eso la regla toma la menor diferenciación." else ""`
+`r if (d_ord == 0 && any(ur$estacionaria & ur$d + ur$D > 0)) "Las versiones diferenciadas también nos dieron estacionarias, pero eso no justifica diferenciar: una serie estacionaria sigue siéndolo al diferenciarla, solo que con una raíz unitaria en la parte MA. Por eso la regla toma la menor diferenciación." else ""`
 
 **Decisión.** $d = `r d_ord`$ y $D = `r D_ord`$
 (`r dec$version`).
@@ -341,12 +341,12 @@ ap$figura
 ```
 
 **Lectura.** Con un $n = `r length(x_id)`$ la banda es $\pm `r fm(ap$tabla$banda[1], 3)`$.
-Vemos que le comportamiento del ACF que se sale de la banda en los rezagos `r lista_rezagos(sig_acf)` y la PACF en
-`r lista_rezagos(sig_pacf)`, de 36 rezagos en cada una. Con eso rezagos y una
-banda al 95 % se esperan obtener cerca de dos salidas solo por el azar, así que tenemos pocos
+Vemos que la ACF se sale de la banda en los rezagos `r lista_rezagos(sig_acf)` y la PACF en
+`r lista_rezagos(sig_pacf)`, de 36 rezagos en cada una. Con esos rezagos y una
+banda al 95 % se esperan obtener cerca de dos salidas solo por el azar, así que unos pocos
 rezagos aislados no son por sí solos evidencia de estructura.
 `r if (length(sig_est) == 0) "Ningún rezago estacional (12, 24, 36) nos dio significativo, de modo que no aparece estructura estacional que pida términos $P$ o $Q$." else paste0("Los rezagos estacionales ", lista_rezagos(sig_est), " son significativos, lo que sugiere probar términos estacionales $P$ o $Q$.")`
-`r if (!(1 %in% sig_acf) && !(1 %in% sig_pacf)) "El rezago #1 nos arrojo que no es significativo en ninguna de las dos funciones, lo que apunta a órdenes bajos." else "El rezago #1 es significativo, lo que sugiere al menos un término AR o MA de orden 1."`
+`r if (!(1 %in% sig_acf) && !(1 %in% sig_pacf)) "El rezago 1 no nos dio significativo en ninguna de las dos funciones, lo que apunta a órdenes bajos." else "El rezago 1 es significativo, lo que sugiere al menos un término AR o MA de orden 1."`
 
 **Decisión.** Los candidatos del OE2 parten de órdenes bajos,
 $p, q \in \{0, 1, 2\}$ y $P, Q \in \{0, 1\}$, para que la comparación por AICc
@@ -354,7 +354,7 @@ decida si los rezagos aislados justifican algún término.
 
 ## Paso 5. Prueba F de efectos mensuales
 
-**Qué se busca.** Saber si hay un componente estacionalen la serie que se distinga de la
+**Qué se busca.** Saber si hay un componente estacional en la serie que se distinga de la
 tendencia: si el nivel de la serie cambia de forma sistemática según el mes del
 año.
 
@@ -420,9 +420,9 @@ Con errores ARMA, la razón de verosimilitud nos da valores p entre
 `r if (all(pe_a$p >= 0.05) == !hay_estacionalidad) "la conclusión no cambia al tener en cuenta la autocorrelación" else "la conclusión cambia al tener en cuenta la autocorrelación, y debe discutirse"`.
 
 **Decisión.**
-`r if (!hay_estacionalidad && all(pe_a$p >= 0.05)) "No hay un componente estacional especificos de la tendencia en el tramo de entrenamiento. La estacionalidad que se vemos a simple vista es pequeña frente al ruido mensual y no justifica efectos mensuales fijos; si existe, se deja a los términos $P$ y $Q$ del OE2, que la comparación por AICc aceptará o descartará." else "Hay un componente estacional distinguible de la tendencia: se modela con efectos mensuales determinísticos en el OE2."`
+`r if (!hay_estacionalidad && all(pe_a$p >= 0.05)) "No hay un componente estacional distinguible de la tendencia en el tramo de entrenamiento. La estacionalidad que vemos a simple vista es pequeña frente al ruido mensual y no justifica efectos mensuales fijos; si existe, se deja a los términos $P$ y $Q$ del OE2, que la comparación por AICc aceptará o descartará." else "Hay un componente estacional distinguible de la tendencia: se modela con efectos mensuales determinísticos en el OE2."`
 
-## Resumen del OE1
+## Resumen de la identificación
 
 ```{r}
 #| label: tbl-resumen-oe1
@@ -465,10 +465,9 @@ ggsave(file.path(dir_fig, "figura-efectos-mensuales.png"),
        width = 8, height = 4.5, dpi = 300)
 ```
 
-## OE2. Selección, estimación y diagnóstico del SARIMA
+# OE2. Selección, estimación y diagnóstico del SARIMA
 
-
-### Candidatos y protocolo de especificación
+## Candidatos y protocolo de especificación
 
 ```{r}
 #| label: oe2-candidatos
@@ -521,7 +520,7 @@ Revisando la tabla nos quedamos con el modelo $\text{SARIMA}(0, 0, 0) \times (0,
 
 En el primer candidato, $\text{SARIMA}(1, 0, 1) \times (0, 0, 1)_{12}$, el coeficiente AR estimado es $\phi_1 = `r fm(phi1_top, 3)`$ y el MA es $\theta_1 = `r fm(theta1_top, 3)`$. `r if (se_cancelan) "Los factores $(1 - \\phi_1 B)$ y $(1 + \\theta_1 B)$ son casi iguales y se cancelan, de modo que esos dos parámetros no describen ninguna estructura y el modelo se reduce en la práctica a una tendencia con un MA estacional, es decir, al modelo elegido. Esto es lo usual cuando una raíz MA queda sobre el círculo unitario, y explica por qué los primeros puestos ganan en AICc sin aportar estructura real." else "Su raíz MA sobre el círculo unitario indica que la parte MA no es invertible, de modo que el modelo no puede usarse para pronosticar aunque tenga mejor AICc."` Los candidatos de los puestos 2 a 10 de la tabla comparten la misma raíz MA de módulo 1,000, y los de los puestos 11 y 12 tampoco cumplen las condiciones. Por eso la elección del puesto 13 responde a la parsimonia: es el modelo más simple que cumple las condiciones de invertibilidad y de residuos incorrelados, y no uno elegido por conveniencia.
 
-### Coeficientes estimados
+## Coeficientes estimados
 
 ```{r}
 #| label: oe2-coeficientes
@@ -566,7 +565,7 @@ coef_tab |>
 El modelo captura el crecimiento de la empresa de movilidad, dado que $\beta_1 = 0{,}0121$, lo que equivale a un crecimiento de $\exp(0{,}0121) - 1 \approx 1{,}2\,\%$ por mes (cerca de 15,6 % por año). Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, $\beta_0 = 4{,}3754$, es el nivel de partida de la recta: $\exp(4{,}375) \approx 79$ mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, $\Theta_1 = -0{,}172$, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que $|\Theta_1| < 1$ y su raíz MA tiene módulo 1,158. Como $\Theta_1$ no es significativo, el modelo elegido es en la práctica una tendencia determinística en logaritmo más ruido: el pronóstico depende casi por completo de la recta estimada.
 
 
-### Diagnóstico de residuos
+## Diagnóstico de residuos
 
 ```{r}
 #| label: oe2-diagnostico
@@ -608,7 +607,7 @@ diag_tab |>
 
 La prueba Ljung-Box no rechaza al 5 % la incorrelación de los residuos (p = 0,072 a 12 rezagos y p = 0,281 a 24), así que el modelo captura la estructura de autocorrelación, aunque a 12 rezagos el valor p queda cerca del límite. Sin embargo, en la ACF de los residuos sobresale un rezago alrededor del 32; con 36 rezagos y una banda al 95 % se esperan cerca de dos salidas solo por azar, de modo que un rezago aislado no es evidencia de estructura. El modelo no muestra heterocedasticidad condicional, ya que la prueba McLeod-Li no rechaza (p = 0,246). No se rechaza la normalidad de los residuos: el gráfico Q-Q se ajusta a la recta y las pruebas Shapiro-Wilk (p = 0,251) y Jarque-Bera (p = 0,343) no rechazan. Esto respalda el supuesto de normalidad de los intervalos gaussianos del pronóstico.
 
-### Atípicos
+## Atípicos
 
 ```{r}
 #| label: oe2-atipicos
@@ -655,6 +654,7 @@ if (n_atip > 0) {
 
 ```{r}
 #| label: tbl-atipicos-efecto
+#| include: !expr n_atip > 0
 #| tbl-cap: "Coeficientes del modelo elegido sin y con una variable de pulso por cada mes atípico, estimados sobre el mismo tramo de entrenamiento."
 if (n_atip > 0) {
   comp_atip |>
@@ -698,7 +698,7 @@ Ninguno de los dos detectores marcó valores atípicos, lo que significa que nin
 
 **Decisión.** No se incluyen intervenciones; el modelo queda como está. Los posibles atípicos del periodo de prueba se revisan en el análisis de sensibilidad de la validación.
 
-### Pronóstico a `r H` meses: intervalo gaussiano frente a bootstrap
+# Pronóstico a `r H` meses: intervalo gaussiano frente a bootstrap
 
 ```{r}
 #| label: oe2-pronostico
@@ -766,9 +766,7 @@ comp_bandas |>
 
 Se observa que ambos métodos, el intervalo gaussiano y el intervalo por bootstrap, dan resultados muy parecidos para cada mes del pronóstico (@fig-pronostico, @tbl-pronostico y @tbl-comparacion-bandas): los pronósticos puntuales difieren en menos de `r ceiling(dif_media_max)` mil viajes y la razón de anchos al 95 % está entre `r fm(razon95_rango[1])` y `r fm(razon95_rango[2])`. `r if (all(comp_bandas$dif_u95 < 0)) paste0('El bootstrap es ligeramente más estrecho, con un límite superior al 95 % entre ', fm(abs(dif_u95_rango[2]), 0), ' y ', fm(abs(dif_u95_rango[1]), 0), ' mil viajes por debajo del gaussiano.') else if (all(comp_bandas$dif_u95 > 0)) paste0('El bootstrap es ligeramente más ancho, con un límite superior al 95 % hasta ', fm(dif_u95_max, 0), ' mil viajes por encima del gaussiano.') else paste0('Los límites superiores al 95 % de las dos bandas difieren en a lo sumo ', fm(dif_u95_max, 0), ' mil viajes.')` Esto es coherente con el diagnóstico de los residuos, donde no se rechazaron la normalidad ni la incorrelación.
 
-
-
-# Validación
+# Validación del pronóstico (OE3 y OE4)
 
 ```{r}
 #| label: val-resumen
@@ -1052,7 +1050,7 @@ tabla_cob("superior") |> kable(align = "clcc")
 
 `r if (!bil_ok) paste0('Los intervalos bilaterales del SARIMA son demasiado estrechos (@tbl-cobertura-bilateral): al 95 % cubren ', rango_txt(bil95_sar), ', por debajo de la banda de aceptación (', fm(0.95 - banda95), ' a 1,00), y al 80 % cubren ', rango_txt(bil80_sar), '. El bootstrap no corrige la brecha, lo que es coherente con que los residuos no rechazaron la normalidad: la subcobertura se explica más bien porque ningún intervalo incorpora la incertidumbre de los parámetros, porque la varianza del pronóstico no crece con el horizonte y por la mayor irregularidad del periodo de prueba.') else paste0('Los intervalos bilaterales del SARIMA son compatibles con lo prometido (@tbl-cobertura-bilateral): al 95 % cubren ', rango_txt(bil95_sar), ' y al 80 % ', rango_txt(bil80_sar), '.')` `r if (sup_sar_ok) paste0('El límite superior del SARIMA es compatible con su nominal en los ', num_h, ' horizontes (@tbl-cobertura-superior; ', fm(min(sup90_sar)), ' a ', fm(max(sup90_sar)), ' frente a 0,90): si la gerencia fija los conductores con ese límite, la demanda lo supera en cerca de ', fm(10 * (1 - mean(sup90_sar)), 1), ' de cada 10 meses.') else paste0('El límite superior del SARIMA no es compatible con su nominal en todos los horizontes (@tbl-cobertura-superior; ', fm(min(sup90_sar)), ' a ', fm(max(sup90_sar)), ' frente a 0,90).')` `r if (n_abajo > n_arriba) paste0('Los fallos son asimétricos, porque el valor observado cae más veces por debajo del intervalo al 80 % que por encima (', n_abajo, ' frente a ', n_arriba, '), es decir, el modelo tiende a sobreestimar, que es el error menos costoso para la gerencia.') else if (n_arriba > n_abajo) paste0('Los fallos son asimétricos, porque el valor observado cae más veces por encima del intervalo al 80 % que por debajo (', n_arriba, ' frente a ', n_abajo, '), es decir, el modelo tiende a subestimar, que es el error más costoso para la gerencia.') else ''` `r if (max(sup80_naive) < 0.5) 'El naive estacional es el peor calibrado: la demanda superó su límite superior al 90 % en más de la mitad de los meses.' else ''` `r if (bil_compat_por_modelo$modelo[1] == 'holt_winters') paste0('Holt-Winters tiene la mejor cobertura bilateral', if (!hw_sup_H_ok) paste0(', pero su límite superior queda fuera de la banda a ', H, ' meses.') else '.') else ''` Con `r N_or` orígenes estas proporciones tienen un error de muestreo apreciable, por lo que diferencias de un mes (`r fm(1 / N_or, 3)`) no son concluyentes.
 
-# Implementación
+# Implementación (OE5)
 
 La implementación tiene tres capas. Todas usan las mismas funciones de la carpeta `R/`, de modo que el informe, la aplicación y el repositorio dan los mismos números.
 
@@ -1072,7 +1070,7 @@ quarto render informe/trabajo_final.qmd -P fecha_corte:2024-12-31
 
 Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25 y el SARIMA sigue ganando a los dos referentes. El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.
 
-**Capa 3: aplicación Shiny.** La aplicación (`app/app.R`) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (@fig-app). Usa la especificación fija `MODELO_ELEGIDO` de `03-modelos.R` y las funciones `modelo_sarima()` y `resumir_pronostico()`, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la @tbl-pronostico. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Además, crece el riesgo si se pronostica a más de 3 meses, porque el trabajo solo se validó hasta ese horizonte, y por eso la aplicación muestra un aviso en ese caso. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (@tbl-comparacion-bandas). Las instrucciones para correrla están en `app/README.md`.
+**Capa 3: aplicación Shiny.** La aplicación (`app/app.R`) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (@fig-app). Usa la especificación fija `MODELO_ELEGIDO` de `03-modelos.R` y las funciones `modelo_sarima()` y `resumir_pronostico()`, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la @tbl-pronostico. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Si se pide un horizonte mayor a 3 meses, la aplicación muestra un aviso, porque el trabajo solo se validó hasta ese horizonte. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (@tbl-comparacion-bandas). Las instrucciones para correrla están en `app/README.md`.
 
 ![Aplicación de consulta del pronóstico, con datos hasta diciembre de 2025.](../app/captura-app.png){#fig-app width=95%}
 
@@ -1080,13 +1078,15 @@ Las tablas, las figuras y los números que aparecen en el texto (número de orí
 
 | Objetivo | Archivos | Sección del informe |
 |---|---|---|
-| OE1. Identificación | `R/05-identificacion.R` | Solución del problema, pasos 1 a 5 |
-| OE2. Selección, estimación y diagnóstico | `R/03-modelos.R` | OE2 |
+| OE1. Identificación | `R/05-identificacion.R` | OE1, pasos 1 a 5 |
+| OE2. Selección, estimación y diagnóstico | `R/03-modelos.R` | OE2 y Pronóstico |
 | OE3. Precisión fuera de muestra | `R/04-validacion.R` | Validación, OE3 |
 | OE4. Cobertura de los intervalos | `R/04-validacion.R` | Validación, OE4 |
 | OE5. Implementación | `ejecutar-todo.R`, `informe/trabajo_final.qmd`, `app/` | Implementación |
 
 : Trazabilidad de los objetivos específicos. {#tbl-trazabilidad}
+
+
 
 
 # Referencias

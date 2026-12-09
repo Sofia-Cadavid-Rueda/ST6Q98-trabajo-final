@@ -9,7 +9,7 @@
 #
 # Qué produce:
 #   - datos/procesados/serie-procesada.csv   serie validada, en log y con su tramo
-#   - salidas/tablas/ y salidas/figuras/      tablas y figuras del OE1 a OE4
+#   - salidas/tablas/ y salidas/figuras/      tablas y figuras del análisis
 #   - informe/trabajo_final.html              informe renderizado
 #
 # Tiempo: la primera ejecución tarda varios minutos (la validación de origen

@@ -2349,24 +2349,24 @@ window.Quarto = {
     <h2 id="toc-title">Contenido</h2>
    
   <ul>
-  <li><a href="#solución-del-problema" id="toc-solución-del-problema" class="nav-link active" data-scroll-target="#solución-del-problema">Solución del problema</a>
+  <li><a href="#oe1.-identificación-del-modelo" id="toc-oe1.-identificación-del-modelo" class="nav-link active" data-scroll-target="#oe1.-identificación-del-modelo">OE1. Identificación del modelo</a>
   <ul class="collapse">
   <li><a href="#paso-1.-gráfico-de-la-serie-y-de-su-variabilidad-frente-al-nivel" id="toc-paso-1.-gráfico-de-la-serie-y-de-su-variabilidad-frente-al-nivel" class="nav-link" data-scroll-target="#paso-1.-gráfico-de-la-serie-y-de-su-variabilidad-frente-al-nivel">Paso 1. Gráfico de la serie y de su variabilidad frente al nivel</a></li>
   <li><a href="#paso-2.-lambda-de-box-cox-con-el-perfil-glambda" id="toc-paso-2.-lambda-de-box-cox-con-el-perfil-glambda" class="nav-link" data-scroll-target="#paso-2.-lambda-de-box-cox-con-el-perfil-glambda">Paso 2. <span class="math inline">\(\lambda\)</span> de Box-Cox con el perfil <span class="math inline">\(G(\lambda)\)</span></a></li>
   <li><a href="#paso-3.-órdenes-de-integración-con-adf-pp-y-kpss" id="toc-paso-3.-órdenes-de-integración-con-adf-pp-y-kpss" class="nav-link" data-scroll-target="#paso-3.-órdenes-de-integración-con-adf-pp-y-kpss">Paso 3. Órdenes de integración con ADF, PP y KPSS</a></li>
   <li><a href="#paso-4.-acf-y-pacf-de-la-serie-transformada-y-estacionaria" id="toc-paso-4.-acf-y-pacf-de-la-serie-transformada-y-estacionaria" class="nav-link" data-scroll-target="#paso-4.-acf-y-pacf-de-la-serie-transformada-y-estacionaria">Paso 4. ACF y PACF de la serie transformada y estacionaria</a></li>
   <li><a href="#paso-5.-prueba-f-de-efectos-mensuales" id="toc-paso-5.-prueba-f-de-efectos-mensuales" class="nav-link" data-scroll-target="#paso-5.-prueba-f-de-efectos-mensuales">Paso 5. Prueba F de efectos mensuales</a></li>
-  <li><a href="#resumen-del-oe1" id="toc-resumen-del-oe1" class="nav-link" data-scroll-target="#resumen-del-oe1">Resumen del OE1</a></li>
+  <li><a href="#resumen-de-la-identificación" id="toc-resumen-de-la-identificación" class="nav-link" data-scroll-target="#resumen-de-la-identificación">Resumen de la identificación</a></li>
+  </ul></li>
   <li><a href="#oe2.-selección-estimación-y-diagnóstico-del-sarima" id="toc-oe2.-selección-estimación-y-diagnóstico-del-sarima" class="nav-link" data-scroll-target="#oe2.-selección-estimación-y-diagnóstico-del-sarima">OE2. Selección, estimación y diagnóstico del SARIMA</a>
   <ul class="collapse">
   <li><a href="#candidatos-y-protocolo-de-especificación" id="toc-candidatos-y-protocolo-de-especificación" class="nav-link" data-scroll-target="#candidatos-y-protocolo-de-especificación">Candidatos y protocolo de especificación</a></li>
   <li><a href="#coeficientes-estimados" id="toc-coeficientes-estimados" class="nav-link" data-scroll-target="#coeficientes-estimados">Coeficientes estimados</a></li>
   <li><a href="#diagnóstico-de-residuos" id="toc-diagnóstico-de-residuos" class="nav-link" data-scroll-target="#diagnóstico-de-residuos">Diagnóstico de residuos</a></li>
   <li><a href="#atípicos" id="toc-atípicos" class="nav-link" data-scroll-target="#atípicos">Atípicos</a></li>
+  </ul></li>
   <li><a href="#pronóstico-a-3-meses-intervalo-gaussiano-frente-a-bootstrap" id="toc-pronóstico-a-3-meses-intervalo-gaussiano-frente-a-bootstrap" class="nav-link" data-scroll-target="#pronóstico-a-3-meses-intervalo-gaussiano-frente-a-bootstrap">Pronóstico a 3 meses: intervalo gaussiano frente a bootstrap</a></li>
-  </ul></li>
-  </ul></li>
-  <li><a href="#validación" id="toc-validación" class="nav-link" data-scroll-target="#validación">Validación</a>
+  <li><a href="#validación-del-pronóstico-oe3-y-oe4" id="toc-validación-del-pronóstico-oe3-y-oe4" class="nav-link" data-scroll-target="#validación-del-pronóstico-oe3-y-oe4">Validación del pronóstico (OE3 y OE4)</a>
   <ul class="collapse">
   <li><a href="#protocolo-de-la-validación" id="toc-protocolo-de-la-validación" class="nav-link" data-scroll-target="#protocolo-de-la-validación">Protocolo de la validación</a></li>
   <li><a href="#oe3.-precisión-fuera-de-muestra" id="toc-oe3.-precisión-fuera-de-muestra" class="nav-link" data-scroll-target="#oe3.-precisión-fuera-de-muestra">OE3. Precisión fuera de muestra</a>
@@ -2377,7 +2377,7 @@ window.Quarto = {
   </ul></li>
   <li><a href="#oe4.-cobertura-empírica-de-los-intervalos" id="toc-oe4.-cobertura-empírica-de-los-intervalos" class="nav-link" data-scroll-target="#oe4.-cobertura-empírica-de-los-intervalos">OE4. Cobertura empírica de los intervalos</a></li>
   </ul></li>
-  <li><a href="#implementación" id="toc-implementación" class="nav-link" data-scroll-target="#implementación">Implementación</a></li>
+  <li><a href="#implementación-oe5" id="toc-implementación-oe5" class="nav-link" data-scroll-target="#implementación-oe5">Implementación (OE5)</a></li>
   <li><a href="#referencias" id="toc-referencias" class="nav-link" data-scroll-target="#referencias">Referencias</a></li>
   </ul>
 </nav>
@@ -2420,9 +2420,9 @@ window.Quarto = {
 </header>
 
 
-<section id="solución-del-problema" class="level1">
-<h1>Solución del problema</h1>
-<p>Todas las decisiones de esta sección usan <strong>solo el tramo de entrenamiento</strong> (01/2014 a 07/2023, <span class="math inline">\(n = 115\)</span> meses), que es lo único que se conoce en el primer origen de la validación. Los meses posteriores no intervienen.</p>
+<section id="oe1.-identificación-del-modelo" class="level1">
+<h1>OE1. Identificación del modelo</h1>
+<p>Todas las decisiones del OE1 y del OE2 usan <strong>solo el tramo de entrenamiento</strong> (01/2014 a 07/2023, <span class="math inline">\(n = 115\)</span> meses), que es lo único que se conoce en el primer origen de la validación. Los meses posteriores no intervienen.</p>
 <section id="paso-1.-gráfico-de-la-serie-y-de-su-variabilidad-frente-al-nivel" class="level2">
 <h2 class="anchored" data-anchor-id="paso-1.-gráfico-de-la-serie-y-de-su-variabilidad-frente-al-nivel">Paso 1. Gráfico de la serie y de su variabilidad frente al nivel</h2>
 <p><strong>Qué se busca.</strong> Saber si la dispersión de la serie crece cuando crece su nivel. Si la variabilidad es proporcional al nivel, la serie es multiplicativa y hay que transformarla antes de modelar con un SARIMA.</p>
@@ -2628,17 +2628,17 @@ Tabla 2: Estimación de <span class="math inline">\(\lambda\)</span> según la 
 </section>
 <section id="paso-3.-órdenes-de-integración-con-adf-pp-y-kpss" class="level2">
 <h2 class="anchored" data-anchor-id="paso-3.-órdenes-de-integración-con-adf-pp-y-kpss">Paso 3. Órdenes de integración con ADF, PP y KPSS</h2>
-<p><strong>Qué se busca.</strong> Cuántas diferencias regulares de (<span class="math inline">\(d\)</span>) y estacionales (<span class="math inline">\(D\)</span>) necesita la serie transformada para ser estacionaria. Tambien apliacmos la diferenciacion de menos que deja una raíz unitaria; si se diferencia de más se introduce una raíz unitaria en la parte MA, que se ve como un coeficiente MA estimado cerca de <span class="math inline">\(-1\)</span>.</p>
+<p><strong>Qué se busca.</strong> Cuántas diferencias regulares (<span class="math inline">\(d\)</span>) y estacionales (<span class="math inline">\(D\)</span>) necesita la serie transformada para ser estacionaria. Si se diferencia de menos queda una raíz unitaria; si se diferencia de más se introduce una raíz unitaria en la parte MA, que se ve como un coeficiente MA estimado cerca de <span class="math inline">\(-1\)</span>.</p>
 <p><strong>Cómo se hace.</strong></p>
 <ol type="1">
-<li>Tomamos la serie transformada <span class="math inline">\(z_t\)</span> del paso anterior(paso2) y construimos cuatro versiones: en niveles (<span class="math inline">\(d = 0, D = 0\)</span>), con diferencia regular <span class="math inline">\(\nabla z_t = z_t - z_{t-1}\)</span>, con diferencia estacional <span class="math inline">\(\nabla_{12} z_t = z_t - z_{t-12}\)</span> y con ambas.</li>
+<li>Tomamos la serie transformada <span class="math inline">\(z_t\)</span> del paso anterior (paso 2) y construimos cuatro versiones: en niveles (<span class="math inline">\(d = 0, D = 0\)</span>), con diferencia regular <span class="math inline">\(\nabla z_t = z_t - z_{t-1}\)</span>, con diferencia estacional <span class="math inline">\(\nabla_{12} z_t = z_t - z_{t-12}\)</span> y con ambas.</li>
 <li>A cada versión se le aplican tres pruebas:
 <ul>
 <li><strong>ADF</strong> (Dickey-Fuller aumentada). <span class="math inline">\(H_0\)</span>: hay raíz unitaria.</li>
 <li><strong>PP</strong> (Phillips-Perron). <span class="math inline">\(H_0\)</span>: hay raíz unitaria; corrige la autocorrelación de forma no paramétrica en lugar de agregar rezagos.</li>
 <li><strong>KPSS</strong>. <span class="math inline">\(H_0\)</span>: la serie es estacionaria. Invierte la hipótesis de las dos anteriores, de modo que las tres juntas son más confiables que cada una.</li>
 </ul></li>
-<li>En niveles, ADF y PP incluyen tendencia lineal y la KPSS tiene como nula la estacionariedad alrededor de una tendencia. Con estas pruebas se logra distingue una tendencia <strong>determinística</strong> (la serie oscila alrededor de una recta: <span class="math inline">\(d = 0\)</span>) de una <strong>raíz unitaria</strong> (la serie deriva: <span class="math inline">\(d = 1\)</span>).</li>
+<li>En niveles, ADF y PP incluyen tendencia lineal y la KPSS tiene como nula la estacionariedad alrededor de una tendencia. Con estas pruebas se logra distinguir una tendencia <strong>determinística</strong> (la serie oscila alrededor de una recta: <span class="math inline">\(d = 0\)</span>) de una <strong>raíz unitaria</strong> (la serie deriva: <span class="math inline">\(d = 1\)</span>).</li>
 <li><strong>Regla de decisión.</strong> Elegimos la menor diferenciación en la que las tres pruebas coinciden al 5 %: ADF y PP rechazan la raíz unitaria y KPSS que no rechaza la estacionariedad.</li>
 <li>Como ADF, PP y KPSS no están diseñadas para raíces unitarias estacionales, <span class="math inline">\(D\)</span> se contrasta además con las pruebas OCSB y Canova-Hansen.</li>
 </ol>
@@ -2792,8 +2792,8 @@ Tabla 4: Pruebas de raíz unitaria estacional sobre la serie transformada.
 </figure>
 </div>
 </div>
-<p><strong>Lectura.</strong> Los resultados obetnidos en los niveles fueron: ADF da -5,28 (p <span class="math inline">\(\leq 0{,}01\)</span>) y PP da p <span class="math inline">\(\leq 0{,}01\)</span>: con estos resultados vemos que las dos Pruebas rechazan la raíz unitaria. La KPSS con nula de estacionariedad en tendencia da p <span class="math inline">\(\geq 0{,}10\)</span>: no se rechaza que la serie sea estacionaria alrededor de una tendencia. Las tres pruebas coinciden en que la tendencia es determinística: la serie transformada oscila alrededor de una recta y no necesita diferencia regular. Las pruebas estacionales sugieren <span class="math inline">\(D = 0\)</span> (OCSB) y <span class="math inline">\(D = 0\)</span> (Canova-Hansen), lo que confirma el resultado de la regla.</p>
-<p>Las versiones diferenciadas también salen nos dieron estacionarias, pero eso no justifica diferenciar: una serie estacionaria sigue siéndolo al diferenciarla, solo que con una raíz unitaria en la parte MA. Por eso la regla toma la menor diferenciación.</p>
+<p><strong>Lectura.</strong> Los resultados obtenidos en los niveles fueron: ADF da -5,28 (p <span class="math inline">\(\leq 0{,}01\)</span>) y PP da p <span class="math inline">\(\leq 0{,}01\)</span>: con estos resultados vemos que las dos pruebas rechazan la raíz unitaria. La KPSS con nula de estacionariedad en tendencia da p <span class="math inline">\(\geq 0{,}10\)</span>: no se rechaza que la serie sea estacionaria alrededor de una tendencia. Las tres pruebas coinciden en que la tendencia es determinística: la serie transformada oscila alrededor de una recta y no necesita diferencia regular. Las pruebas estacionales sugieren <span class="math inline">\(D = 0\)</span> (OCSB) y <span class="math inline">\(D = 0\)</span> (Canova-Hansen), lo que confirma el resultado de la regla.</p>
+<p>Las versiones diferenciadas también nos dieron estacionarias, pero eso no justifica diferenciar: una serie estacionaria sigue siéndolo al diferenciarla, solo que con una raíz unitaria en la parte MA. Por eso la regla toma la menor diferenciación.</p>
 <p><strong>Decisión.</strong> <span class="math inline">\(d = 0\)</span> y <span class="math inline">\(D = 0\)</span> (Niveles). La tendencia se modela como determinística (un término lineal en el tiempo), no con una diferencia.</p>
 </section>
 <section id="paso-4.-acf-y-pacf-de-la-serie-transformada-y-estacionaria" class="level2">
@@ -2820,12 +2820,12 @@ Figura 4: Serie a identificar y sus funciones de autocorrelación simple y parc
 </div>
 </div>
 </div>
-<p><strong>Lectura.</strong> Con un <span class="math inline">\(n = 115\)</span> la banda es <span class="math inline">\(\pm 0,183\)</span>. Vemos que le comportamiento del ACF que se sale de la banda en los rezagos 7, 11 y 32 y la PACF en 7 y 25, de 36 rezagos en cada una. Con eso rezagos y una banda al 95 % se esperan obtener cerca de dos salidas solo por el azar, así que tenemos pocos rezagos aislados no son por sí solos evidencia de estructura. Ningún rezago estacional (12, 24, 36) nos dio significativo, de modo que no aparece estructura estacional que pida términos <span class="math inline">\(P\)</span> o <span class="math inline">\(Q\)</span>. El rezago #1 nos arrojo que no es significativo en ninguna de las dos funciones, lo que apunta a órdenes bajos.</p>
+<p><strong>Lectura.</strong> Con un <span class="math inline">\(n = 115\)</span> la banda es <span class="math inline">\(\pm 0,183\)</span>. Vemos que la ACF se sale de la banda en los rezagos 7, 11 y 32 y la PACF en 7 y 25, de 36 rezagos en cada una. Con esos rezagos y una banda al 95 % se esperan obtener cerca de dos salidas solo por el azar, así que unos pocos rezagos aislados no son por sí solos evidencia de estructura. Ningún rezago estacional (12, 24, 36) nos dio significativo, de modo que no aparece estructura estacional que pida términos <span class="math inline">\(P\)</span> o <span class="math inline">\(Q\)</span>. El rezago 1 no nos dio significativo en ninguna de las dos funciones, lo que apunta a órdenes bajos.</p>
 <p><strong>Decisión.</strong> Los candidatos del OE2 parten de órdenes bajos, <span class="math inline">\(p, q \in \{0, 1, 2\}\)</span> y <span class="math inline">\(P, Q \in \{0, 1\}\)</span>, para que la comparación por AICc decida si los rezagos aislados justifican algún término.</p>
 </section>
 <section id="paso-5.-prueba-f-de-efectos-mensuales" class="level2">
 <h2 class="anchored" data-anchor-id="paso-5.-prueba-f-de-efectos-mensuales">Paso 5. Prueba F de efectos mensuales</h2>
-<p><strong>Qué se busca.</strong> Saber si hay un componente estacionalen la serie que se distinga de la tendencia: si el nivel de la serie cambia de forma sistemática según el mes del año.</p>
+<p><strong>Qué se busca.</strong> Saber si hay un componente estacional en la serie que se distinga de la tendencia: si el nivel de la serie cambia de forma sistemática según el mes del año.</p>
 <p><strong>Cómo se hace.</strong></p>
 <ol type="1">
 <li>Se ajustan dos regresiones sobre la serie del paso 3: <span class="math display">\[z_t = \beta_0 + \beta_1 t + \varepsilon_t \qquad \text{y} \qquad z_t = \beta_0 + \beta_1 t + \sum_{m=1}^{11} \gamma_m D_{mt} + \varepsilon_t,\]</span> donde <span class="math inline">\(D_{mt}\)</span> vale 1 si el mes <span class="math inline">\(t\)</span> es el mes <span class="math inline">\(m\)</span>. Los efectos se miden como desviaciones del mes promedio, así que los doce suman cero.</li>
@@ -2908,10 +2908,10 @@ Tabla 5: Prueba de efectos mensuales: F clásica y razón de verosimilitud con 
 </div>
 </div>
 <p><strong>Lectura.</strong> La prueba F nos dio <span class="math inline">\(F(11, 102) = 1,033\)</span> con p = 0,423: donde no se rechaza que los efectos mensuales sean cero. El efecto más alto que nos dio la prueba es el de noviembre y el más bajo el de enero, con una diferencia de 3,5 puntos porcentuales entre ambos; todos los intervalos del 95 % contienen el 0. Los residuos de la regresión están autocorrelacionados (Ljung-Box a 12 rezagos, p = 0,007), así que el valor p de la F es aproximado. Con errores ARMA, la razón de verosimilitud nos da valores p entre 0,315 y 0,352, y el AICc prefiere en todos los casos el modelo sin efectos mensuales: la conclusión no cambia al tener en cuenta la autocorrelación.</p>
-<p><strong>Decisión.</strong> No hay un componente estacional especificos de la tendencia en el tramo de entrenamiento. La estacionalidad que se vemos a simple vista es pequeña frente al ruido mensual y no justifica efectos mensuales fijos; si existe, se deja a los términos <span class="math inline">\(P\)</span> y <span class="math inline">\(Q\)</span> del OE2, que la comparación por AICc aceptará o descartará.</p>
+<p><strong>Decisión.</strong> No hay un componente estacional distinguible de la tendencia en el tramo de entrenamiento. La estacionalidad que vemos a simple vista es pequeña frente al ruido mensual y no justifica efectos mensuales fijos; si existe, se deja a los términos <span class="math inline">\(P\)</span> y <span class="math inline">\(Q\)</span> del OE2, que la comparación por AICc aceptará o descartará.</p>
 </section>
-<section id="resumen-del-oe1" class="level2">
-<h2 class="anchored" data-anchor-id="resumen-del-oe1">Resumen del OE1</h2>
+<section id="resumen-de-la-identificación" class="level2">
+<h2 class="anchored" data-anchor-id="resumen-de-la-identificación">Resumen de la identificación</h2>
 <div class="cell">
 <div id="tbl-resumen-oe1" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -2967,10 +2967,11 @@ Tabla 6: Decisiones del OE1, tomadas solo con el tramo de entrenamiento.
 </div>
 </div>
 </section>
-<section id="oe2.-selección-estimación-y-diagnóstico-del-sarima" class="level2">
-<h2 class="anchored" data-anchor-id="oe2.-selección-estimación-y-diagnóstico-del-sarima">OE2. Selección, estimación y diagnóstico del SARIMA</h2>
-<section id="candidatos-y-protocolo-de-especificación" class="level3">
-<h3 class="anchored" data-anchor-id="candidatos-y-protocolo-de-especificación">Candidatos y protocolo de especificación</h3>
+</section>
+<section id="oe2.-selección-estimación-y-diagnóstico-del-sarima" class="level1">
+<h1>OE2. Selección, estimación y diagnóstico del SARIMA</h1>
+<section id="candidatos-y-protocolo-de-especificación" class="level2">
+<h2 class="anchored" data-anchor-id="candidatos-y-protocolo-de-especificación">Candidatos y protocolo de especificación</h2>
 <div class="cell">
 <div id="tbl-candidatos" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -3149,8 +3150,8 @@ Tabla 7: Candidatos SARIMA ordenados por AICc: los diez primeros y el elegido. 
 <p>Revisando la tabla nos quedamos con el modelo <span class="math inline">\(\text{SARIMA}(0, 0, 0) \times (0, 0, 1)_{12}\)</span> con tendencia, es decir, una tendencia lineal en log, que es equivalente a un crecimiento porcentual constante, más un MA estacional de orden 1. Aunque quedó en el puesto 13 según el AICc, los modelos de los puestos anteriores tienen una raíz MA de módulo 1,000, lo que significa que la estimación queda en el borde de la región de invertibilidad. Esto implica que no se pueden recuperar las innovaciones a partir de los datos, que es lo que se usa para pronosticar.</p>
 <p>En el primer candidato, <span class="math inline">\(\text{SARIMA}(1, 0, 1) \times (0, 0, 1)_{12}\)</span>, el coeficiente AR estimado es <span class="math inline">\(\phi_1 = 0,804\)</span> y el MA es <span class="math inline">\(\theta_1 = -1,000\)</span>. Su raíz MA sobre el círculo unitario indica que la parte MA no es invertible, de modo que el modelo no puede usarse para pronosticar aunque tenga mejor AICc. Los candidatos de los puestos 2 a 10 de la tabla comparten la misma raíz MA de módulo 1,000, y los de los puestos 11 y 12 tampoco cumplen las condiciones. Por eso la elección del puesto 13 responde a la parsimonia: es el modelo más simple que cumple las condiciones de invertibilidad y de residuos incorrelados, y no uno elegido por conveniencia.</p>
 </section>
-<section id="coeficientes-estimados" class="level3">
-<h3 class="anchored" data-anchor-id="coeficientes-estimados">Coeficientes estimados</h3>
+<section id="coeficientes-estimados" class="level2">
+<h2 class="anchored" data-anchor-id="coeficientes-estimados">Coeficientes estimados</h2>
 <div class="cell">
 <div id="tbl-coeficientes" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -3212,8 +3213,8 @@ Tabla 8: Coeficientes del modelo elegido, estimados por máxima verosimilitud s
 </div>
 <p>El modelo captura el crecimiento de la empresa de movilidad, dado que <span class="math inline">\(\beta_1 = 0{,}0121\)</span>, lo que equivale a un crecimiento de <span class="math inline">\(\exp(0{,}0121) - 1 \approx 1{,}2\,\%\)</span> por mes (cerca de 15,6 % por año). Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, <span class="math inline">\(\beta_0 = 4{,}3754\)</span>, es el nivel de partida de la recta: <span class="math inline">\(\exp(4{,}375) \approx 79\)</span> mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, <span class="math inline">\(\Theta_1 = -0{,}172\)</span>, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que <span class="math inline">\(|\Theta_1| &lt; 1\)</span> y su raíz MA tiene módulo 1,158. Como <span class="math inline">\(\Theta_1\)</span> no es significativo, el modelo elegido es en la práctica una tendencia determinística en logaritmo más ruido: el pronóstico depende casi por completo de la recta estimada.</p>
 </section>
-<section id="diagnóstico-de-residuos" class="level3">
-<h3 class="anchored" data-anchor-id="diagnóstico-de-residuos">Diagnóstico de residuos</h3>
+<section id="diagnóstico-de-residuos" class="level2">
+<h2 class="anchored" data-anchor-id="diagnóstico-de-residuos">Diagnóstico de residuos</h2>
 <div class="cell">
 <div class="cell-output-display">
 <div id="fig-residuos" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -3305,25 +3306,13 @@ Tabla 9: Pruebas sobre los residuos del modelo elegido. En Ljung-Box los grados
 </div>
 <p>La prueba Ljung-Box no rechaza al 5 % la incorrelación de los residuos (p = 0,072 a 12 rezagos y p = 0,281 a 24), así que el modelo captura la estructura de autocorrelación, aunque a 12 rezagos el valor p queda cerca del límite. Sin embargo, en la ACF de los residuos sobresale un rezago alrededor del 32; con 36 rezagos y una banda al 95 % se esperan cerca de dos salidas solo por azar, de modo que un rezago aislado no es evidencia de estructura. El modelo no muestra heterocedasticidad condicional, ya que la prueba McLeod-Li no rechaza (p = 0,246). No se rechaza la normalidad de los residuos: el gráfico Q-Q se ajusta a la recta y las pruebas Shapiro-Wilk (p = 0,251) y Jarque-Bera (p = 0,343) no rechazan. Esto respalda el supuesto de normalidad de los intervalos gaussianos del pronóstico.</p>
 </section>
-<section id="atípicos" class="level3">
-<h3 class="anchored" data-anchor-id="atípicos">Atípicos</h3>
-<div id="tbl-atipicos-efecto" class="cell quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-atipicos-efecto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 10: Coeficientes del modelo elegido sin y con una variable de pulso por cada mes atípico, estimados sobre el mismo tramo de entrenamiento.
-</figcaption>
-<div aria-describedby="tbl-atipicos-efecto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<div>
-
-</div>
-</div>
-</figure>
-</div>
+<section id="atípicos" class="level2">
+<h2 class="anchored" data-anchor-id="atípicos">Atípicos</h2>
 <div class="cell">
 <div id="tbl-atipicos" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-atipicos-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 11: Los cinco meses del tramo de entrenamiento con mayor residuo estandarizado en valor absoluto. Se considera atípico un mes con residuo mayor que 3 en valor absoluto o marcado por <code>tsoutliers</code> sobre el logaritmo de la serie. Viajes en miles.
+Tabla 10: Los cinco meses del tramo de entrenamiento con mayor residuo estandarizado en valor absoluto. Se considera atípico un mes con residuo mayor que 3 en valor absoluto o marcado por <code>tsoutliers</code> sobre el logaritmo de la serie. Viajes en miles.
 </figcaption>
 <div aria-describedby="tbl-atipicos-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3377,8 +3366,9 @@ Tabla 11: Los cinco meses del tramo de entrenamiento con mayor residuo estandar
 <p>Ninguno de los dos detectores marcó valores atípicos, lo que significa que ningún mes del entrenamiento (enero de 2014 a julio de 2023) se aleja lo suficiente del modelo. El residuo más grande corresponde a junio de 2021, con un valor estandarizado de −2,87, por debajo del umbral de 3. Esto es coherente con el diagnóstico de residuos, donde no se rechazó la normalidad.</p>
 <p><strong>Decisión.</strong> No se incluyen intervenciones; el modelo queda como está. Los posibles atípicos del periodo de prueba se revisan en el análisis de sensibilidad de la validación.</p>
 </section>
-<section id="pronóstico-a-3-meses-intervalo-gaussiano-frente-a-bootstrap" class="level3">
-<h3 class="anchored" data-anchor-id="pronóstico-a-3-meses-intervalo-gaussiano-frente-a-bootstrap">Pronóstico a 3 meses: intervalo gaussiano frente a bootstrap</h3>
+</section>
+<section id="pronóstico-a-3-meses-intervalo-gaussiano-frente-a-bootstrap" class="level1">
+<h1>Pronóstico a 3 meses: intervalo gaussiano frente a bootstrap</h1>
 <div class="cell">
 <div class="cell-output-display">
 <div id="fig-pronostico" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -3397,7 +3387,7 @@ Figura 7: Pronóstico de los viajes completados (miles) a 1, 2 y 3 meses, con e
 <div id="tbl-pronostico" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-pronostico-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 12: Pronóstico puntual e intervalos al 80 % y al 95 %, en miles de viajes, por horizonte y tipo de intervalo. El pronóstico puntual es la media en la escala original (corregida por sesgo al deshacer el logaritmo).
+Tabla 11: Pronóstico puntual e intervalos al 80 % y al 95 %, en miles de viajes, por horizonte y tipo de intervalo. El pronóstico puntual es la media en la escala original (corregida por sesgo al deshacer el logaritmo).
 </figcaption>
 <div aria-describedby="tbl-pronostico-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3488,7 +3478,7 @@ Tabla 12: Pronóstico puntual e intervalos al 80 % y al 95 %, en miles de viaje
 <div id="tbl-comparacion-bandas" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-comparacion-bandas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 13: Comparación de las bandas por horizonte: razón de anchos (bootstrap / gaussiano; un valor mayor que 1 indica que el bootstrap es más ancho) y diferencia entre los límites superiores al 95 %, en miles de viajes.
+Tabla 12: Comparación de las bandas por horizonte: razón de anchos (bootstrap / gaussiano; un valor mayor que 1 indica que el bootstrap es más ancho) y diferencia entre los límites superiores al 95 %, en miles de viajes.
 </figcaption>
 <div aria-describedby="tbl-comparacion-bandas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3538,12 +3528,10 @@ Tabla 13: Comparación de las bandas por horizonte: razón de anchos (bootstrap
 </figure>
 </div>
 </div>
-<p>Se observa que ambos métodos, el intervalo gaussiano y el intervalo por bootstrap, dan resultados muy parecidos para cada mes del pronóstico (<a href="#fig-pronostico" class="quarto-xref">Figura 7</a>, <a href="#tbl-pronostico" class="quarto-xref">Tabla 12</a> y <a href="#tbl-comparacion-bandas" class="quarto-xref">Tabla 13</a>): los pronósticos puntuales difieren en menos de 1 mil viajes y la razón de anchos al 95 % está entre 0,94 y 0,98. El bootstrap es ligeramente más estrecho, con un límite superior al 95 % entre 3 y 5 mil viajes por debajo del gaussiano. Esto es coherente con el diagnóstico de los residuos, donde no se rechazaron la normalidad ni la incorrelación.</p>
+<p>Se observa que ambos métodos, el intervalo gaussiano y el intervalo por bootstrap, dan resultados muy parecidos para cada mes del pronóstico (<a href="#fig-pronostico" class="quarto-xref">Figura 7</a>, <a href="#tbl-pronostico" class="quarto-xref">Tabla 11</a> y <a href="#tbl-comparacion-bandas" class="quarto-xref">Tabla 12</a>): los pronósticos puntuales difieren en menos de 1 mil viajes y la razón de anchos al 95 % está entre 0,94 y 0,98. El bootstrap es ligeramente más estrecho, con un límite superior al 95 % entre 3 y 5 mil viajes por debajo del gaussiano. Esto es coherente con el diagnóstico de los residuos, donde no se rechazaron la normalidad ni la incorrelación.</p>
 </section>
-</section>
-</section>
-<section id="validación" class="level1">
-<h1>Validación</h1>
+<section id="validación-del-pronóstico-oe3-y-oe4" class="level1">
+<h1>Validación del pronóstico (OE3 y OE4)</h1>
 <p>Frente al naive estacional, que es la práctica actual de la gerencia, el SARIMA gana con claridad en los tres horizontes: reduce el MASE en cerca de 74 % y la diferencia se distingue del ruido muestral según la prueba de Diebold y Mariano. Frente a Holt-Winters multiplicativo, el SARIMA tiene un MASE entre 16 % y 21 % menor, pero esa diferencia no se distingue del ruido muestral (p entre 0,07 y 0,13) y se invierte en el segundo subperiodo de orígenes, por lo que la ventaja es frágil y no permite afirmar que el SARIMA sea mejor que Holt-Winters. Los intervalos bilaterales del SARIMA son más estrechos de lo prometido, pero su límite superior, que es el que usa la gerencia para decidir cuántos conductores capacitar, es compatible con su nivel nominal en los tres horizontes.</p>
 <section id="protocolo-de-la-validación" class="level2">
 <h2 class="anchored" data-anchor-id="protocolo-de-la-validación">Protocolo de la validación</h2>
@@ -3558,7 +3546,7 @@ Tabla 13: Comparación de las bandas por horizonte: razón de anchos (bootstrap
 <div id="tbl-metricas" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-metricas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 14: Error de pronóstico fuera de muestra por horizonte, sobre los 27 orígenes comunes (julio de 2023 a septiembre de 2025). MASE con el escalador del entrenamiento de cada origen; RMSE en miles de viajes. Las dos últimas columnas son la razón entre el MASE del SARIMA y el del referente (menor que 1: el SARIMA se equivoca menos).
+Tabla 13: Error de pronóstico fuera de muestra por horizonte, sobre los 27 orígenes comunes (julio de 2023 a septiembre de 2025). MASE con el escalador del entrenamiento de cada origen; RMSE en miles de viajes. Las dos últimas columnas son la razón entre el MASE del SARIMA y el del referente (menor que 1: el SARIMA se equivoca menos).
 </figcaption>
 <div aria-describedby="tbl-metricas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3643,7 +3631,7 @@ Figura 8: Curva de error: MASE por horizonte de los tres métodos sobre los 27 
 </div>
 </div>
 <p>Se observa en la curva de error del MASE (<a href="#fig-curva-error" class="quarto-xref">Figura 8</a>) que el modelo SARIMA tiene un MASE menor que los métodos naive estacional y Holt-Winters multiplicativo en todos los horizontes. Para el SARIMA el MASE va de 0,466 a 0,485 entre el horizonte 1 y el 3, para el naive estacional de 1,753 a 1,913 y para Holt-Winters de 0,551 a 0,612. Holt-Winters crece más con el horizonte que el SARIMA, de modo que la ventaja del SARIMA sobre Holt-Winters aumenta con el horizonte.</p>
-<p>Este comportamiento lo confirma la <a href="#tbl-metricas" class="quarto-xref">Tabla 14</a>, que muestra los valores de cada método. El SARIMA también tiene el menor RMSE: a 3 meses se equivoca en promedio 17,6 mil viajes, frente a 19,7 mil de Holt-Winters y 57,6 mil del naive estacional. El MASE del naive estacional es mayor que 1 porque la serie crece cerca de 15 % al año y el naive repite el valor de doce meses atrás, por lo que se queda corto sistemáticamente. El MASE del SARIMA, entre 0,47 y 0,48, está dentro del rango de 0,4 a 0,9 que la literatura revisada hace esperar en series mensuales de demanda de transporte.</p>
+<p>Este comportamiento lo confirma la <a href="#tbl-metricas" class="quarto-xref">Tabla 13</a>, que muestra los valores de cada método. El SARIMA también tiene el menor RMSE: a 3 meses se equivoca en promedio 17,6 mil viajes, frente a 19,7 mil de Holt-Winters y 57,6 mil del naive estacional. El MASE del naive estacional es mayor que 1 porque la serie crece cerca de 15 % al año y el naive repite el valor de doce meses atrás, por lo que se queda corto sistemáticamente. El MASE del SARIMA, entre 0,47 y 0,48, está dentro del rango de 0,4 a 0,9 que la literatura revisada hace esperar en series mensuales de demanda de transporte.</p>
 </section>
 <section id="prueba-de-diebold-y-mariano" class="level3">
 <h3 class="anchored" data-anchor-id="prueba-de-diebold-y-mariano">Prueba de Diebold y Mariano</h3>
@@ -3651,7 +3639,7 @@ Figura 8: Curva de error: MASE por horizonte de los tres métodos sobre los 27 
 <div id="tbl-diebold-mariano" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-diebold-mariano-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 15: Prueba de Diebold y Mariano del SARIMA frente a cada referente, por horizonte, sobre los 27 orígenes comunes. La pérdida es el error absoluto escalado, de modo que la diferencia media es el MASE del SARIMA menos el del referente (negativa: el SARIMA se equivoca menos). <span class="math inline">\(H_0\)</span>: igual precisión; <span class="math inline">\(H_1\)</span>: el SARIMA es más preciso (unilateral). Estadístico corregido por horizonte y por muestra pequeña (Harvey, Leybourne y Newbold, 1997).
+Tabla 14: Prueba de Diebold y Mariano del SARIMA frente a cada referente, por horizonte, sobre los 27 orígenes comunes. La pérdida es el error absoluto escalado, de modo que la diferencia media es el MASE del SARIMA menos el del referente (negativa: el SARIMA se equivoca menos). <span class="math inline">\(H_0\)</span>: igual precisión; <span class="math inline">\(H_1\)</span>: el SARIMA es más preciso (unilateral). Estadístico corregido por horizonte y por muestra pequeña (Harvey, Leybourne y Newbold, 1997).
 </figcaption>
 <div aria-describedby="tbl-diebold-mariano-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3730,7 +3718,7 @@ Tabla 15: Prueba de Diebold y Mariano del SARIMA frente a cada referente, por h
 </figure>
 </div>
 </div>
-<p>En la <a href="#tbl-diebold-mariano" class="quarto-xref">Tabla 15</a> se muestra el resultado de cada uno de los contrastes del SARIMA frente a los métodos Holt-Winters multiplicativo y naive estacional para cada horizonte (1, 2 y 3). Frente al naive estacional se rechaza <span class="math inline">\(H_0: E(d_o) = 0\)</span> con un nivel de significancia del 5 % en los tres horizontes (p ≤ 0,01), es decir, el modelo SARIMA es más preciso y la diferencia se distingue del ruido muestral. Además, la diferencia del MASE, <span class="math inline">\(\bar d\)</span>, se hace cada vez más negativa (-1,287, -1,346 y -1,428), lo que indica que la ventaja del SARIMA sobre el naive estacional crece con el horizonte.</p>
+<p>En la <a href="#tbl-diebold-mariano" class="quarto-xref">Tabla 14</a> se muestra el resultado de cada uno de los contrastes del SARIMA frente a los métodos Holt-Winters multiplicativo y naive estacional para cada horizonte (1, 2 y 3). Frente al naive estacional se rechaza <span class="math inline">\(H_0: E(d_o) = 0\)</span> con un nivel de significancia del 5 % en los tres horizontes (p ≤ 0,01), es decir, el modelo SARIMA es más preciso y la diferencia se distingue del ruido muestral. Además, la diferencia del MASE, <span class="math inline">\(\bar d\)</span>, se hace cada vez más negativa (-1,287, -1,346 y -1,428), lo que indica que la ventaja del SARIMA sobre el naive estacional crece con el horizonte.</p>
 <p>En cambio, la diferencia entre Holt-Winters multiplicativo y el SARIMA es más pequeña (entre -0,086 y -0,127). A pesar de que el SARIMA tiene menor error en los tres horizontes, no se rechaza <span class="math inline">\(H_0\)</span> (p = 0,087, 0,072 y 0,132), de modo que la diferencia no se distingue del ruido muestral. Con 27 orígenes la prueba tiene poca potencia, por lo que no rechazar <span class="math inline">\(H_0\)</span> no es evidencia de que ambos métodos sean igual de precisos: solo indica que con esta muestra no es posible distinguir la ventaja observada del azar. El estadístico se corrigió por el solapamiento de los pronósticos a varios pasos (argumento <span class="math inline">\(h\)</span>), y la prueba es aplicable porque el SARIMA no anida a ninguno de los dos referentes.</p>
 </section>
 <section id="análisis-de-sensibilidad" class="level3">
@@ -3739,7 +3727,7 @@ Tabla 15: Prueba de Diebold y Mariano del SARIMA frente a cada referente, por h
 <div id="tbl-sensibilidad" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sensibilidad-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 16: MASE por horizonte bajo cinco configuraciones: caso base (ventana creciente, 27 orígenes), ventana deslizante de 72 meses, caso base sin los tres meses pronosticados con mayor error del SARIMA, y los dos subperiodos de orígenes. El escalador del MASE es el mismo en todas las configuraciones. Las razones menores que 1 indican que el SARIMA se equivoca menos que el referente.
+Tabla 15: MASE por horizonte bajo cinco configuraciones: caso base (ventana creciente, 27 orígenes), ventana deslizante de 72 meses, caso base sin los tres meses pronosticados con mayor error del SARIMA, y los dos subperiodos de orígenes. El escalador del MASE es el mismo en todas las configuraciones. Las razones menores que 1 indican que el SARIMA se equivoca menos que el referente.
 </figcaption>
 <div aria-describedby="tbl-sensibilidad-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -3941,7 +3929,7 @@ Tabla 16: MASE por horizonte bajo cinco configuraciones: caso base (ventana cre
 </figure>
 </div>
 </div>
-<p>En esta parte se responde si el mejor modelo (SARIMA) se mantiene al cambiar de configuración (<a href="#tbl-sensibilidad" class="quarto-xref">Tabla 16</a>). Se probaron tres dimensiones. En la ventana deslizante, cada origen solo usa los datos de los últimos 6 años (72 meses). En la exclusión de atípicos, se quitan de la evaluación los meses con valores atípicos; en nuestro caso tsoutliers no detectó ninguno en el periodo de prueba, de modo que esa configuración coincide con el caso base, y por eso se excluyeron en su lugar los 3 meses con mayor error del SARIMA (febrero, marzo y diciembre de 2025). Por último, se separaron los orígenes en dos subperiodos: julio de 2023 a agosto de 2024 y septiembre de 2024 a septiembre de 2025.</p>
+<p>En esta parte se responde si el mejor modelo (SARIMA) se mantiene al cambiar de configuración (<a href="#tbl-sensibilidad" class="quarto-xref">Tabla 15</a>). Se probaron tres dimensiones. En la ventana deslizante, cada origen solo usa los datos de los últimos 6 años (72 meses). En la exclusión de atípicos, se quitan de la evaluación los meses con valores atípicos; en nuestro caso tsoutliers no detectó ninguno en el periodo de prueba, de modo que esa configuración coincide con el caso base, y por eso se excluyeron en su lugar los 3 meses con mayor error del SARIMA (febrero, marzo y diciembre de 2025). Por último, se separaron los orígenes en dos subperiodos: julio de 2023 a agosto de 2024 y septiembre de 2024 a septiembre de 2025.</p>
 <p>Para la ventana creciente (base), la ventana deslizante y la exclusión de los 3 meses de mayor error, gana el modelo SARIMA frente a Holt-Winters multiplicativo y naive estacional: su MASE es menor en todos los horizontes. Frente al naive estacional, el SARIMA gana en todas las configuraciones, con un error entre 71 % y 78 % menor.</p>
 <p>Sin embargo, en el subperiodo 2 gana el modelo Holt-Winters multiplicativo frente al SARIMA en los tres horizontes (razón SARIMA / HW entre 1,02 y 1,08), mientras que en el subperiodo 1 el SARIMA ganaba con amplitud (razón entre 0,60 y 0,69). Esto se debe a que el SARIMA tiene una tendencia determinística que no se adapta a los cambios, en cambio Holt-Winters multiplicativo actualiza su nivel y su pendiente mes a mes, y se adapta más rápido. Además, los 3 meses de mayor error del SARIMA caen en el subperiodo 2. Aunque la diferencia no es muy grande, el resultado frente a Holt-Winters es frágil, lo que es coherente con la prueba de Diebold y Mariano, donde la diferencia entre ambos no se distinguió del ruido muestral. Los subperiodos tienen solo 14 y 13 orígenes, por lo que sus diferencias son aún más ruidosas.</p>
 <p>Por eso, el SARIMA se mantiene como el modelo para pronosticar la demanda de viajes de enero, febrero y marzo de 2026 porque supera claramente a la práctica actual, pero frente a Holt-Winters la evidencia no permite preferir uno sobre otro.</p>
@@ -3953,7 +3941,7 @@ Tabla 16: MASE por horizonte bajo cinco configuraciones: caso base (ventana cre
 <div id="tbl-cobertura-bilateral" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cobertura-bilateral-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 17: Cobertura empírica de los intervalos bilaterales al 80 % y al 95 % sobre los 27 orígenes comunes. ✔: compatible con el nominal según la banda <span class="math inline">\(\pm 1{,}96\sqrt{c_0(1-c_0)/N}\)</span> (±0,15 al 80 % y ±0,08 al 95 %); ✘: fuera de la banda.
+Tabla 16: Cobertura empírica de los intervalos bilaterales al 80 % y al 95 % sobre los 27 orígenes comunes. ✔: compatible con el nominal según la banda <span class="math inline">\(\pm 1{,}96\sqrt{c_0(1-c_0)/N}\)</span> (±0,15 al 80 % y ±0,08 al 95 %); ✘: fuera de la banda.
 </figcaption>
 <div aria-describedby="tbl-cobertura-bilateral-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -4050,7 +4038,7 @@ Tabla 17: Cobertura empírica de los intervalos bilaterales al 80 % y al 95 % s
 <div id="tbl-cobertura-superior" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cobertura-superior-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 18: Cobertura empírica del límite superior: proporción de orígenes en que el valor observado quedó por debajo del límite superior del intervalo al 80 % (nominal 0,90) y al 95 % (nominal 0,975). ✔: compatible con el nominal según la banda (±0,11 y ±0,06); ✘: fuera de la banda.
+Tabla 17: Cobertura empírica del límite superior: proporción de orígenes en que el valor observado quedó por debajo del límite superior del intervalo al 80 % (nominal 0,90) y al 95 % (nominal 0,975). ✔: compatible con el nominal según la banda (±0,11 y ±0,06); ✘: fuera de la banda.
 </figcaption>
 <div aria-describedby="tbl-cobertura-superior-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
@@ -4143,11 +4131,11 @@ Tabla 18: Cobertura empírica del límite superior: proporción de orígenes en
 </figure>
 </div>
 </div>
-<p>Los intervalos bilaterales del SARIMA son demasiado estrechos (<a href="#tbl-cobertura-bilateral" class="quarto-xref">Tabla 17</a>): al 95 % cubren en todos los horizontes 0,85, por debajo de la banda de aceptación (0,87 a 1,00), y al 80 % cubren entre 0,63 y 0,67. El bootstrap no corrige la brecha, lo que es coherente con que los residuos no rechazaron la normalidad: la subcobertura se explica más bien porque ningún intervalo incorpora la incertidumbre de los parámetros, porque la varianza del pronóstico no crece con el horizonte y por la mayor irregularidad del periodo de prueba. El límite superior del SARIMA es compatible con su nominal en los tres horizontes (<a href="#tbl-cobertura-superior" class="quarto-xref">Tabla 18</a>; 0,81 a 0,85 frente a 0,90): si la gerencia fija los conductores con ese límite, la demanda lo supera en cerca de 1,6 de cada 10 meses. Los fallos son asimétricos, porque el valor observado cae más veces por debajo del intervalo al 80 % que por encima (15 frente a 13), es decir, el modelo tiende a sobreestimar, que es el error menos costoso para la gerencia. El naive estacional es el peor calibrado: la demanda superó su límite superior al 90 % en más de la mitad de los meses. Holt-Winters tiene la mejor cobertura bilateral, pero su límite superior queda fuera de la banda a 3 meses. Con 27 orígenes estas proporciones tienen un error de muestreo apreciable, por lo que diferencias de un mes (0,037) no son concluyentes.</p>
+<p>Los intervalos bilaterales del SARIMA son demasiado estrechos (<a href="#tbl-cobertura-bilateral" class="quarto-xref">Tabla 16</a>): al 95 % cubren en todos los horizontes 0,85, por debajo de la banda de aceptación (0,87 a 1,00), y al 80 % cubren entre 0,63 y 0,67. El bootstrap no corrige la brecha, lo que es coherente con que los residuos no rechazaron la normalidad: la subcobertura se explica más bien porque ningún intervalo incorpora la incertidumbre de los parámetros, porque la varianza del pronóstico no crece con el horizonte y por la mayor irregularidad del periodo de prueba. El límite superior del SARIMA es compatible con su nominal en los tres horizontes (<a href="#tbl-cobertura-superior" class="quarto-xref">Tabla 17</a>; 0,81 a 0,85 frente a 0,90): si la gerencia fija los conductores con ese límite, la demanda lo supera en cerca de 1,6 de cada 10 meses. Los fallos son asimétricos, porque el valor observado cae más veces por debajo del intervalo al 80 % que por encima (15 frente a 13), es decir, el modelo tiende a sobreestimar, que es el error menos costoso para la gerencia. El naive estacional es el peor calibrado: la demanda superó su límite superior al 90 % en más de la mitad de los meses. Holt-Winters tiene la mejor cobertura bilateral, pero su límite superior queda fuera de la banda a 3 meses. Con 27 orígenes estas proporciones tienen un error de muestreo apreciable, por lo que diferencias de un mes (0,037) no son concluyentes.</p>
 </section>
 </section>
-<section id="implementación" class="level1">
-<h1>Implementación</h1>
+<section id="implementación-oe5" class="level1">
+<h1>Implementación (OE5)</h1>
 <p>La implementación tiene tres capas. Todas usan las mismas funciones de la carpeta <code>R/</code>, de modo que el informe, la aplicación y el repositorio dan los mismos números.</p>
 <p><strong>Capa 1: repositorio reproducible.</strong> El repositorio tiene la estructura <code>datos/</code>, <code>R/</code>, <code>informe/</code>, <code>app/</code> y <code>salidas/</code>. Los scripts están numerados en el orden en que se usan: <code>01-descarga.R</code> (lectura de la serie), <code>02-limpieza.R</code> (validación y partición entrenamiento–prueba), <code>03-modelos.R</code> (especificación, estimación, diagnóstico y pronóstico del SARIMA), <code>04-validacion.R</code> (validación con origen móvil, MASE, cobertura, Diebold y Mariano y sensibilidad) y <code>05-identificacion.R</code> (pasos de la identificación del modelo: Box-Cox, estacionariedad, ACF/PACF y efectos mensuales). Cada función tiene un comentario que dice qué hace, qué recibe y qué devuelve. Las versiones de los paquetes quedan fijas con <code>renv</code>, así que basta clonar el repositorio y correr <code>renv::restore()</code> para tener el mismo entorno. Después, una sola instrucción reproduce todo el trabajo:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">&quot;ejecutar-todo.R&quot;</span>)</span></code></pre></div><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></div>
@@ -4155,7 +4143,7 @@ Tabla 18: Cobertura empírica del límite superior: proporción de orígenes en
 <p><strong>Capa 2: informe parametrizado.</strong> El informe (<code>informe/trabajo_final.qmd</code>) no hace el análisis por su cuenta: carga y llama las funciones de <code>R/</code>. Tiene dos parámetros: <code>fecha_corte</code> (último mes de datos que se usa) y <code>horizonte</code> (número de meses a pronosticar). Con una sola instrucción se vuelve a generar todo el informe con otra fecha de corte:</p>
 <pre><code>quarto render informe/trabajo_final.qmd -P fecha_corte:2024-12-31</code></pre>
 <p>Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25 y el SARIMA sigue ganando a los dos referentes. El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.</p>
-<p><strong>Capa 3: aplicación Shiny.</strong> La aplicación (<code>app/app.R</code>) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (<a href="#fig-app" class="quarto-xref">Figura 9</a>). Usa la especificación fija <code>MODELO_ELEGIDO</code> de <code>03-modelos.R</code> y las funciones <code>modelo_sarima()</code> y <code>resumir_pronostico()</code>, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la <a href="#tbl-pronostico" class="quarto-xref">Tabla 12</a>. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Además, crece el riesgo si se pronostica a más de 3 meses, porque el trabajo solo se validó hasta ese horizonte, y por eso la aplicación muestra un aviso en ese caso. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (<a href="#tbl-comparacion-bandas" class="quarto-xref">Tabla 13</a>). Las instrucciones para correrla están en <code>app/README.md</code>.</p>
+<p><strong>Capa 3: aplicación Shiny.</strong> La aplicación (<code>app/app.R</code>) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (<a href="#fig-app" class="quarto-xref">Figura 9</a>). Usa la especificación fija <code>MODELO_ELEGIDO</code> de <code>03-modelos.R</code> y las funciones <code>modelo_sarima()</code> y <code>resumir_pronostico()</code>, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la <a href="#tbl-pronostico" class="quarto-xref">Tabla 11</a>. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Si se pide un horizonte mayor a 3 meses, la aplicación muestra un aviso, porque el trabajo solo se validó hasta ese horizonte. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (<a href="#tbl-comparacion-bandas" class="quarto-xref">Tabla 12</a>). Las instrucciones para correrla están en <code>app/README.md</code>.</p>
 <div id="fig-app" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-app-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
@@ -4166,11 +4154,11 @@ Figura 9: Aplicación de consulta del pronóstico, con datos hasta diciembre de
 </figcaption>
 </figure>
 </div>
-<p><strong>Trazabilidad.</strong> En la <a href="#tbl-trazabilidad" class="quarto-xref">Tabla 19</a> se indica dónde se resuelve cada objetivo específico.</p>
+<p><strong>Trazabilidad.</strong> En la <a href="#tbl-trazabilidad" class="quarto-xref">Tabla 18</a> se indica dónde se resuelve cada objetivo específico.</p>
 <div id="tbl-trazabilidad" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-trazabilidad-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 19: Trazabilidad de los objetivos específicos.
+Tabla 18: Trazabilidad de los objetivos específicos.
 </figcaption>
 <div aria-describedby="tbl-trazabilidad-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -4190,12 +4178,12 @@ Tabla 19: Trazabilidad de los objetivos específicos.
 <tr class="odd">
 <td>OE1. Identificación</td>
 <td><code>R/05-identificacion.R</code></td>
-<td>Solución del problema, pasos 1 a 5</td>
+<td>OE1, pasos 1 a 5</td>
 </tr>
 <tr class="even">
 <td>OE2. Selección, estimación y diagnóstico</td>
 <td><code>R/03-modelos.R</code></td>
-<td>OE2</td>
+<td>OE2 y Pronóstico</td>
 </tr>
 <tr class="odd">
 <td>OE3. Precisión fuera de muestra</td>
