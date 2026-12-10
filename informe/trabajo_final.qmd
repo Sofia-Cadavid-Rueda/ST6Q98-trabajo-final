@@ -1086,6 +1086,17 @@ Las tablas, las figuras y los números que aparecen en el texto (número de orí
 
 : Trazabilidad de los objetivos específicos. {#tbl-trazabilidad}
 
+# Declaración de uso de inteligencia artificial
+
+| Herramienta | Tarea | Alcance |
+|---|---|---|
+| Claude | Código: modelado | Escritura de las funciones de `R/03-modelos.R` para estimar, diagnosticar y pronosticar el SARIMA. Las decisiones del modelo (logaritmo, $d = D = 0$, descarte de los candidatos con raíz MA en 1 y elección del puesto 13) las tomó el equipo, y los resultados se revisaron contra las tablas del informe. |
+| Claude | Código: validación | Reescritura de `R/04-validacion.R` (origen móvil, MASE con escalador del entrenamiento, Diebold y Mariano, cobertura y sensibilidad). Se verificó corriendo el código y revisando que los orígenes, los horizontes y las métricas coincidieran con el protocolo definido por el equipo. |
+| Claude | Código: implementación | Escritura de `ejecutar-todo.R`, de la función que guarda la serie procesada, de los comentarios de documentación de las funciones, de los fragmentos de código del informe parametrizado y de la aplicación Shiny (`app/app.R`). Se verificó clonando el repositorio en una carpeta nueva, con `renv::restore()` y `ejecutar-todo.R`, y obteniendo los mismos números; la aplicación se comparó con el pronóstico del informe. |
+| Claude | Soporte técnico | Solución de errores de `renv`, Quarto y Git, y organización de las carpetas del reositorio. |
+
+: Uso de herramientas de inteligencia artificial en el trabajo. {#tbl-declaracion-ia}
+
 
 
 
