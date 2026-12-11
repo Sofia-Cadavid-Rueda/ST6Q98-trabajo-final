@@ -8,6 +8,8 @@ author:
 date: today
 date-format: "D [de] MMMM [de] YYYY"
 lang: es
+bibliography: referencias.bib
+nocite: "@*"
 format:
   html:
     toc: true
@@ -1068,7 +1070,7 @@ Este script lee y valida la serie, guarda la serie procesada en `datos/procesado
 quarto render informe/trabajo_final.qmd -P fecha_corte:2024-12-31
 ```
 
-Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25 y el SARIMA sigue ganando a los dos referentes. El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.
+Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25, y el SARIMA sigue teniendo menor MASE que los dos referentes en los tres horizontes; frente a Holt–Winters la diferencia incluso es significativa a uno y dos meses (Diebold y Mariano, p = 0,040 y 0,017). El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.
 
 **Capa 3: aplicación Shiny.** La aplicación (`app/app.R`) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (@fig-app). Usa la especificación fija `MODELO_ELEGIDO` de `03-modelos.R` y las funciones `modelo_sarima()` y `resumir_pronostico()`, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la @tbl-pronostico. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Si se pide un horizonte mayor a 3 meses, la aplicación muestra un aviso, porque el trabajo solo se validó hasta ese horizonte. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (@tbl-comparacion-bandas). Las instrucciones para correrla están en `app/README.md`.
 
@@ -1124,9 +1126,7 @@ Con el OE5 se implementó el pronóstico en tres capas: un repositorio versionad
 
 
 
-
 # Referencias
 
-Harvey, D., Leybourne, S. y Newbold, P. (1997). Testing the equality of prediction mean squared errors. *International Journal of Forecasting*, 13(2), 281–291.
-
-Hyndman, R. J. y Athanasopoulos, G. (2021). *Forecasting: principles and practice* (3.ª ed.). OTexts.
+::: {#refs}
+:::

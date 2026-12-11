@@ -57,7 +57,27 @@ div.sourceCode
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-</style>
+
+div.csl-bib-body { }
+div.csl-entry {
+clear: both;
+margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+margin-left:2em;
+text-indent:-2em;
+}
+div.csl-left-margin {
+min-width:2em;
+float:left;
+}
+div.csl-right-inline {
+margin-left:2em;
+padding-left:1em;
+}
+div.csl-indent {
+margin-left: 2em;
+}</style>
 
 
 <script>/*!
@@ -2378,6 +2398,11 @@ window.Quarto = {
   <li><a href="#oe4.-cobertura-empírica-de-los-intervalos" id="toc-oe4.-cobertura-empírica-de-los-intervalos" class="nav-link" data-scroll-target="#oe4.-cobertura-empírica-de-los-intervalos">OE4. Cobertura empírica de los intervalos</a></li>
   </ul></li>
   <li><a href="#implementación-oe5" id="toc-implementación-oe5" class="nav-link" data-scroll-target="#implementación-oe5">Implementación (OE5)</a></li>
+  <li><a href="#conclusiones" id="toc-conclusiones" class="nav-link" data-scroll-target="#conclusiones">Conclusiones</a>
+  <ul class="collapse">
+  <li><a href="#respuesta-a-la-pregunta" id="toc-respuesta-a-la-pregunta" class="nav-link" data-scroll-target="#respuesta-a-la-pregunta">Respuesta a la pregunta</a></li>
+  <li><a href="#cumplimiento-de-los-objetivos" id="toc-cumplimiento-de-los-objetivos" class="nav-link" data-scroll-target="#cumplimiento-de-los-objetivos">Cumplimiento de los objetivos</a></li>
+  </ul></li>
   <li><a href="#declaración-de-uso-de-inteligencia-artificial" id="toc-declaración-de-uso-de-inteligencia-artificial" class="nav-link" data-scroll-target="#declaración-de-uso-de-inteligencia-artificial">Declaración de uso de inteligencia artificial</a></li>
   <li><a href="#referencias" id="toc-referencias" class="nav-link" data-scroll-target="#referencias">Referencias</a></li>
   </ul>
@@ -4143,7 +4168,7 @@ Tabla 17: Cobertura empírica del límite superior: proporción de orígenes en
 <p>Este script lee y valida la serie, guarda la serie procesada en <code>datos/procesados/</code> y renderiza el informe, que a su vez guarda todas las tablas y figuras en <code>salidas/</code>. La primera ejecución tarda entre 5 y 6 minutos por el bootstrap de la validación, y las siguientes cerca de un minuto, porque el informe reutiliza la caché. El bootstrap usa una semilla fija (20261120), de modo que cada ejecución da exactamente los mismos números que aparecen en este informe.</p>
 <p><strong>Capa 2: informe parametrizado.</strong> El informe (<code>informe/trabajo_final.qmd</code>) no hace el análisis por su cuenta: carga y llama las funciones de <code>R/</code>. Tiene dos parámetros: <code>fecha_corte</code> (último mes de datos que se usa) y <code>horizonte</code> (número de meses a pronosticar). Con una sola instrucción se vuelve a generar todo el informe con otra fecha de corte:</p>
 <pre><code>quarto render informe/trabajo_final.qmd -P fecha_corte:2024-12-31</code></pre>
-<p>Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25 y el SARIMA sigue ganando a los dos referentes. El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.</p>
+<p>Las tablas, las figuras y los números que aparecen en el texto (número de orígenes, MASE, valores p, coberturas, meses pronosticados) se calculan al renderizar, de modo que cambian solos con la fecha de corte. Lo probamos con dos fechas: con corte en diciembre de 2025 (27 orígenes) se obtiene el informe que se presenta aquí; con corte en diciembre de 2024 quedan 15 orígenes, el informe avisa que son menos de 25, y el SARIMA sigue teniendo menor MASE que los dos referentes en los tres horizontes; frente a Holt–Winters la diferencia incluso es significativa a uno y dos meses (Diebold y Mariano, p = 0,040 y 0,017). El tramo de entrenamiento con el que se eligió el modelo (enero de 2014 a julio de 2023) no cambia con la fecha de corte, así que esta debe ser posterior a octubre de 2023.</p>
 <p><strong>Capa 3: aplicación Shiny.</strong> La aplicación (<code>app/app.R</code>) deja escoger la fecha de corte, el horizonte y el nivel del intervalo, y muestra el pronóstico del modelo elegido con sus bandas (<a href="#fig-app" class="quarto-xref">Figura 9</a>). Usa la especificación fija <code>MODELO_ELEGIDO</code> de <code>03-modelos.R</code> y las funciones <code>modelo_sarima()</code> y <code>resumir_pronostico()</code>, es decir, el mismo modelo y el mismo código del informe: al cambiar la fecha de corte solo se reestiman los coeficientes, no se vuelve a elegir el modelo. Con datos hasta diciembre de 2025 da 458,5 mil viajes para enero de 2026, igual que la <a href="#tbl-pronostico" class="quarto-xref">Tabla 11</a>. Para la gerencia de operaciones, la aplicación destaca el límite superior del intervalo, que es la cifra para decidir cuántos conductores entran a la capacitación, y explica en palabras con qué frecuencia la demanda lo supera (cerca de 1 de cada 10 meses con el intervalo al 80 %). Si se pide un horizonte mayor a 3 meses, la aplicación muestra un aviso, porque el trabajo solo se validó hasta ese horizonte. Para que responda rápido, la aplicación usa solo el intervalo gaussiano, que en este trabajo dio bandas muy parecidas a las del bootstrap (<a href="#tbl-comparacion-bandas" class="quarto-xref">Tabla 12</a>). Las instrucciones para correrla están en <code>app/README.md</code>.</p>
 <div id="fig-app" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
@@ -4207,6 +4232,24 @@ Tabla 18: Trazabilidad de los objetivos específicos.
 </figure>
 </div>
 </section>
+<section id="conclusiones" class="level1">
+<h1>Conclusiones</h1>
+<section id="respuesta-a-la-pregunta" class="level2">
+<h2 class="anchored" data-anchor-id="respuesta-a-la-pregunta">Respuesta a la pregunta</h2>
+<p>La pregunta de investigación fue en qué medida un modelo SARIMA mejora el pronóstico de los viajes mensuales completados en la plataforma de movilidad de Puerto Alondra a uno, dos y tres meses, medido con el MASE y con la cobertura empírica de los intervalos al 80 y al 95 %, frente al naive estacional y al Holt–Winters multiplicativo.</p>
+<p>La respuesta tiene dos partes:</p>
+<p>Frente al naive estacional, que es la práctica actual de la gerencia, el SARIMA mejora el pronóstico de forma clara: su MASE es 0,47, 0,47 y 0,49 a uno, dos y tres meses, frente a 1,75, 1,82 y 1,91 del naive, es decir, cerca de 74 % menos error, y la prueba de Diebold y Mariano rechaza la igualdad de precisión en los tres horizontes (<span class="math inline">\(p \le 0{,}01\)</span>). Frente a Holt–Winters multiplicativo, en cambio, el SARIMA no mejora de forma demostrable: su MASE es entre 16 y 21 % menor, pero la diferencia no se distingue del ruido muestral (<span class="math inline">\(p\)</span> entre 0,07 y 0,13) y se invierte en el segundo subperiodo de orígenes. En miles de viajes, el error esperable del SARIMA es de 16,8, 16,8 y 17,6 mil viajes (RMSE) a uno, dos y tres meses, alrededor del 4 % del nivel actual de la serie.</p>
+<p>En cuanto a la cobertura, los intervalos bilaterales del SARIMA cubren menos de lo prometido: al 95 % cubren 0,85, por debajo de la banda de aceptación. Sin embargo, el límite superior, que es la cifra con la que la gerencia decide cuántos conductores ingresan a la capacitación, es compatible con su nivel nominal en los tres horizontes (0,81 a 0,85 frente a 0,90 en el límite del intervalo al 80 %), mientras que el de Holt–Winters queda fuera de la banda a tres meses. Para la decisión de la gerencia esto significa que puede reemplazar el naive estacional por el SARIMA y fijar el ingreso de conductores con el límite superior del intervalo al 80 %, sabiendo que la demanda lo superará en cerca de uno a dos de cada diez meses y que, cuando el modelo falla, tiende a sobreestimar, que es el error menos costoso. El pronóstico para enero de 2026 es de 458,5 mil viajes, con un intervalo al 95 % de 425,6 a 493,3 mil.</p>
+</section>
+<section id="cumplimiento-de-los-objetivos" class="level2">
+<h2 class="anchored" data-anchor-id="cumplimiento-de-los-objetivos">Cumplimiento de los objetivos</h2>
+<p>El objetivo general, evaluar la capacidad predictiva a uno, dos y tres meses del SARIMA frente a los dos referentes, se cumplió: para los tres horizontes y los dos referentes existen la comparación del MASE con la prueba de Diebold y Mariano y la cobertura empírica de los intervalos bilaterales y del límite superior, que es la condición que se fijó para darlo por cumplido. A ese resultado se llegó a través de los cinco objetivos específicos.</p>
+<p>Con el OE1 se determinó, usando solo el tramo de entrenamiento (enero de 2014 a julio de 2023), que la serie se modela en logaritmo (<span class="math inline">\(\lambda = 0\)</span>, dentro del intervalo de confianza del perfil de Box–Cox), que no necesita diferencias regulares ni estacionales (<span class="math inline">\(d = D = 0\)</span>), porque es estacionaria alrededor de una tendencia lineal, y que no tiene efectos mensuales fijos distinguibles de la tendencia (<span class="math inline">\(F(11, 102) = 1{,}03\)</span>; <span class="math inline">\(p = 0{,}42\)</span>).</p>
+<p>Con el OE2 se seleccionó, entre los candidatos comparados por AICc con la misma muestra y los mismos órdenes de integración, el SARIMA<span class="math inline">\((0,0,0)(0,0,1)_{12}\)</span> con tendencia lineal: los candidatos con menor AICc se descartaron porque su parte MA quedaba en el límite de la invertibilidad, y el modelo elegido tiene residuos incorrelados, homocedásticos y compatibles con la normalidad, sin atípicos que tratar. Su pendiente, <span class="math inline">\(\hat\beta_1 = 0{,}0121\)</span>, equivale a un crecimiento de cerca de 15,6 % al año.</p>
+<p>Con el OE3 se comparó la precisión fuera de muestra en 27 orígenes comunes: el SARIMA supera con claridad al naive estacional y tiene menor error que Holt–Winters, aunque esta última diferencia no es significativa y no resiste el análisis de sensibilidad por subperiodos. Con el OE4 se cuantificó la cobertura empírica: los intervalos bilaterales del SARIMA quedan por debajo de lo prometido, pero su límite superior, que es el que usa la gerencia, es compatible con su nivel nominal en los tres horizontes.</p>
+<p>Con el OE5 se implementó el pronóstico en tres capas: un repositorio versionado con entorno declarado en <code>renv.lock</code>, un informe parametrizado que se renderizó con dos fechas de corte distintas (diciembre de 2025 y diciembre de 2024) y una aplicación Shiny, documentada, que reestima el modelo y entrega el pronóstico con sus intervalos y su lectura para la gerencia.</p>
+</section>
+</section>
 <section id="declaración-de-uso-de-inteligencia-artificial" class="level1">
 <h1>Declaración de uso de inteligencia artificial</h1>
 <div id="tbl-declaracion-ia" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -4257,8 +4300,92 @@ Tabla 19: Uso de herramientas de inteligencia artificial en el trabajo.
 </section>
 <section id="referencias" class="level1">
 <h1>Referencias</h1>
-<p>Harvey, D., Leybourne, S. y Newbold, P. (1997). Testing the equality of prediction mean squared errors. <em>International Journal of Forecasting</em>, 13(2), 281–291.</p>
-<p>Hyndman, R. J. y Athanasopoulos, G. (2021). <em>Forecasting: principles and practice</em> (3.ª ed.). OTexts.</p>
+<div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" role="list">
+<div id="ref-athanasopoulos2011" class="csl-entry" role="listitem">
+Athanasopoulos, George, Rob J. Hyndman, Haiyan Song, y Doris C. Wu. 2011. <span>«The tourism forecasting competition»</span>. <em>International Journal of Forecasting</em> 27 (3): 822-44. <a href="https://doi.org/10.1016/j.ijforecast.2010.04.009">https://doi.org/10.1016/j.ijforecast.2010.04.009</a>.
+</div>
+<div id="ref-borucka2022" class="csl-entry" role="listitem">
+Borucka, Anna, y Patrycja Guzanek. 2022. <span>«Predicting the seasonality of passengers in railway transport based on time series for proper railway development»</span>. <em>Transport Problems</em> 17 (1): 51-61. <a href="https://doi.org/10.20858/tp.2022.17.1.05">https://doi.org/10.20858/tp.2022.17.1.05</a>.
+</div>
+<div id="ref-box1964" class="csl-entry" role="listitem">
+Box, George E. P., y David R. Cox. 1964. <span>«An analysis of transformations»</span>. <em>Journal of the Royal Statistical Society: Series B</em> 26 (2): 211-52.
+</div>
+<div id="ref-brockwell2016" class="csl-entry" role="listitem">
+Brockwell, Peter J., y Richard A. Davis. 2016. <em>Introduction to Time Series and Forecasting</em>. 3.ª ed. Springer.
+</div>
+<div id="ref-canova1995" class="csl-entry" role="listitem">
+Canova, Fabio, y Bruce E. Hansen. 1995. <span>«Are seasonal patterns constant over time? <span>A</span> test for seasonal stability»</span>. <em>Journal of Business &amp; Economic Statistics</em> 13 (3): 237-52.
+</div>
+<div id="ref-cyprich2013" class="csl-entry" role="listitem">
+Cyprich, Ondrej, Vladimír Konečný, y Katarína Kilianová. 2013. <span>«Short-term passenger demand forecasting using univariate time series theory»</span>. <em>Promet – Traffic &amp; Transportation</em> 25 (6): 533-41.
+</div>
+<div id="ref-dickey1979" class="csl-entry" role="listitem">
+Dickey, David A., y Wayne A. Fuller. 1979. <span>«Distribution of the estimators for autoregressive time series with a unit root»</span>. <em>Journal of the American Statistical Association</em> 74 (366): 427-31.
+</div>
+<div id="ref-diebold1995" class="csl-entry" role="listitem">
+Diebold, Francis X., y Roberto S. Mariano. 1995. <span>«Comparing predictive accuracy»</span>. <em>Journal of Business &amp; Economic Statistics</em> 13 (3): 253-63.
+</div>
+<div id="ref-guerrero1993" class="csl-entry" role="listitem">
+Guerrero, Víctor M. 1993. <span>«Time-series analysis supported by power transformations»</span>. <em>Journal of Forecasting</em> 12 (1): 37-48.
+</div>
+<div id="ref-harvey1997" class="csl-entry" role="listitem">
+Harvey, David, Stephen Leybourne, y Paul Newbold. 1997. <span>«Testing the equality of prediction mean squared errors»</span>. <em>International Journal of Forecasting</em> 13 (2): 281-91.
+</div>
+<div id="ref-hurvich1989" class="csl-entry" role="listitem">
+Hurvich, Clifford M., y Chih-Ling Tsai. 1989. <span>«Regression and time series model selection in small samples»</span>. <em>Biometrika</em> 76 (2): 297-307.
+</div>
+<div id="ref-hyndman2021" class="csl-entry" role="listitem">
+Hyndman, Rob J., y George Athanasopoulos. 2021. <em>Forecasting: Principles and Practice</em>. 3.ª ed. OTexts. <a href="https://otexts.com/fpp3/">https://otexts.com/fpp3/</a>.
+</div>
+<div id="ref-hyndman2006" class="csl-entry" role="listitem">
+Hyndman, Rob J., y Anne B. Koehler. 2006. <span>«Another look at measures of forecast accuracy»</span>. <em>International Journal of Forecasting</em> 22 (4): 679-88.
+</div>
+<div id="ref-hyndman2008" class="csl-entry" role="listitem">
+Hyndman, Rob J., Anne B. Koehler, J. Keith Ord, y Ralph D. Snyder. 2008. <em>Forecasting with Exponential Smoothing: The State Space Approach</em>. Springer.
+</div>
+<div id="ref-jarque1980" class="csl-entry" role="listitem">
+Jarque, Carlos M., y Anil K. Bera. 1980. <span>«Efficient tests for normality, homoscedasticity and serial independence of regression residuals»</span>. <em>Economics Letters</em> 6 (3): 255-59.
+</div>
+<div id="ref-ke2017" class="csl-entry" role="listitem">
+Ke, Jintao, Hongyu Zheng, Hai Yang, y Xiqun (Michael) Chen. 2017. <span>«Short-term forecasting of passenger demand under on-demand ride services: A spatio-temporal deep learning approach»</span>. <em>Transportation Research Part C: Emerging Technologies</em> 85: 591-608. <a href="https://doi.org/10.1016/j.trc.2017.10.016">https://doi.org/10.1016/j.trc.2017.10.016</a>.
+</div>
+<div id="ref-kwiatkowski1992" class="csl-entry" role="listitem">
+Kwiatkowski, Denis, Peter C. B. Phillips, Peter Schmidt, y Yongcheol Shin. 1992. <span>«Testing the null hypothesis of stationarity against the alternative of a unit root»</span>. <em>Journal of Econometrics</em> 54 (1–3): 159-78.
+</div>
+<div id="ref-ljung1978" class="csl-entry" role="listitem">
+Ljung, Greta M., y George E. P. Box. 1978. <span>«On a measure of lack of fit in time series models»</span>. <em>Biometrika</em> 65 (2): 297-303.
+</div>
+<div id="ref-mcleod1983" class="csl-entry" role="listitem">
+McLeod, A. Ian, y W. K. Li. 1983. <span>«Diagnostic checking <span>ARMA</span> time series models using squared-residual autocorrelations»</span>. <em>Journal of Time Series Analysis</em> 4 (4): 269-73.
+</div>
+<div id="ref-milenkovic2025" class="csl-entry" role="listitem">
+Milenković, Miloš, y Nebojša Bojović. 2025. <span>«Forecasting passenger flow volumes on <span>Serbian</span> railways: A comparative analysis of univariate and multivariate approaches»</span>. <em>Research in Transportation Business &amp; Management</em> 63: 101491. <a href="https://doi.org/10.1016/j.rtbm.2025.101491">https://doi.org/10.1016/j.rtbm.2025.101491</a>.
+</div>
+<div id="ref-milenkovic2018" class="csl-entry" role="listitem">
+Milenković, Miloš, Libor Švadlenka, Vlastimil Melichar, Nebojša Bojović, y Zoran Avramović. 2018. <span>«<span>SARIMA</span> modelling approach for railway passenger flow forecasting»</span>. <em>Transport</em> 33 (5): 1113-20. <a href="https://doi.org/10.3846/16484142.2016.1139623">https://doi.org/10.3846/16484142.2016.1139623</a>.
+</div>
+<div id="ref-molefi2026" class="csl-entry" role="listitem">
+Molefi, Thoriso, y Rose Luke. 2026. <span>«Forecasting passenger rail ridership under systemic disruption: A regime-based comparison of statistical and machine-learning models»</span>. <em>Transportation Research Interdisciplinary Perspectives</em> 40: 102341. <a href="https://doi.org/10.1016/j.trip.2026.102341">https://doi.org/10.1016/j.trip.2026.102341</a>.
+</div>
+<div id="ref-osborn1988" class="csl-entry" role="listitem">
+Osborn, Denise R., Alice P. L. Chui, Jeremy P. Smith, y Chris R. Birchenhall. 1988. <span>«Seasonality and the order of integration for consumption»</span>. <em>Oxford Bulletin of Economics and Statistics</em> 50 (4): 361-77.
+</div>
+<div id="ref-phillips1988" class="csl-entry" role="listitem">
+Phillips, Peter C. B., y Pierre Perron. 1988. <span>«Testing for a unit root in time series regression»</span>. <em>Biometrika</em> 75 (2): 335-46.
+</div>
+<div id="ref-said1984" class="csl-entry" role="listitem">
+Said, Said E., y David A. Dickey. 1984. <span>«Testing for unit roots in autoregressive-moving average models of unknown order»</span>. <em>Biometrika</em> 71 (3): 599-607.
+</div>
+<div id="ref-shapiro1965" class="csl-entry" role="listitem">
+Shapiro, Samuel S., y Martin B. Wilk. 1965. <span>«An analysis of variance test for normality (complete samples)»</span>. <em>Biometrika</em> 52 (3/4): 591-611.
+</div>
+<div id="ref-tashman2000" class="csl-entry" role="listitem">
+Tashman, Leonard J. 2000. <span>«Out-of-sample tests of forecasting accuracy: An analysis and review»</span>. <em>International Journal of Forecasting</em> 16 (4): 437-50.
+</div>
+<div id="ref-williams2003" class="csl-entry" role="listitem">
+Williams, Billy M., y Lester A. Hoel. 2003. <span>«Modeling and forecasting vehicular traffic flow as a seasonal <span>ARIMA</span> process: Theoretical basis and empirical results»</span>. <em>Journal of Transportation Engineering</em> 129 (6): 664-72. <a href="https://doi.org/10.1061/(ASCE)0733-947X(2003)129:6(664)">https://doi.org/10.1061/(ASCE)0733-947X(2003)129:6(664)</a>.
+</div>
+</div>
 </section>
 
 </main>
