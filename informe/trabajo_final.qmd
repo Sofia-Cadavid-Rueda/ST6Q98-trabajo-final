@@ -85,6 +85,312 @@ val <- mods$ejecutar_validacion(serie, mod$especificacion,
                                 n_inicio = n_entrenamiento(serie), h_max = H)
 ```
 
+# Planteamiento del problema
+
+## Tema
+
+El trabajo pronostica los viajes mensuales completados en la plataforma de movilidad por aplicación de Puerto Alondra, en miles de viajes. Es la serie 3 del Trabajo 1 (`ST6Q98-serie-3.csv`): frecuencia mensual, de enero de 2014 a diciembre de 2025, $T = 144$ observaciones, entre 79,7 y 485,3 miles de viajes. La plataforma está autorizada por la alcaldía dentro del sistema integrado de transporte. Los viajes pasaron de unos 1.041 miles en 2014 a 5.083 miles en 2025. La serie presenta crecimiento y se examinará si, además, existe un componente estacional distinguible de la tendencia; no se presupone un patrón mensual fijo. Un viaje que no se atiende por falta de conductores se pierde y deteriora la calificación de la plataforma.
+
+## Usuario identificado
+
+El usuario es la **gerencia de operaciones de la plataforma**. Cada mes decide cuántos conductores nuevos ingresan al proceso de selección y capacitación, que dura tres meses. Los conductores que entran hoy solo pueden atender viajes tres meses después, de modo que la decisión exige un pronóstico de la demanda **a tres meses**.
+
+Los dos errores cuestan distinto. Si el pronóstico se queda corto, faltan conductores, se pierden viajes y cae la calificación. Si se excede, la plataforma paga capacitación de conductores que no tendrán viajes. Por eso a la gerencia no le basta el valor puntual: necesita un límite superior confiable.
+
+## Pregunta de investigación
+
+> *¿En qué medida un modelo SARIMA mejora el pronóstico de los viajes mensuales completados en la plataforma de movilidad de Puerto Alondra, en miles de viajes, a uno, dos y tres meses, medido con el MASE y con la cobertura empírica de los intervalos al 80 y al 95 %, frente al naive estacional y al Holt–Winters multiplicativo, para la decisión mensual de la gerencia de operaciones sobre cuántos conductores ingresan al proceso de capacitación?*
+
+La pregunta admite una respuesta negativa: que el SARIMA no supere a alguno de los dos referentes a tres meses, o que sus intervalos cubran menos de lo prometido. Ese resultado sería reportable, porque le diría a la gerencia que un método más sencillo basta.
+
+## Práctica vigente y justificación
+
+Hoy la gerencia decide el ingreso de conductores con la demanda del mismo mes del año anterior. Para fijar cuántos conductores entran este mes, toma los viajes observados doce meses antes del mes en que esos conductores empezarán a trabajar. Esa regla es el naive estacional, uno de los dos referentes de la pregunta.
+
+La regla tiene un sesgo que se mide en los datos. Entre enero de 2023 y diciembre de 2025, el mismo mes del año anterior quedó por debajo de la demanda real en los 36 meses, en promedio un 13 % y hasta un 28 %. La práctica vigente falla, entonces, en la dirección más costosa. El sesgo no proviene de ninguna estacionalidad mal capturada: la regla usa la demanda de hace doce meses y la serie crece cerca de 15,5 % cada año, de modo que el error es el crecimiento que la regla ignora.
+
+Si la respuesta es afirmativa, la gerencia reemplaza la regla por el SARIMA y fija el ingreso de conductores con su límite superior, sabiendo cuántos meses lo supera la demanda: uno de cada diez con el intervalo al 80 % y uno de cada cuarenta con el del 95 %. Si es negativa, sabe que un método más simple basta y cuánto margen debe agregarle. Si nadie la responde, la contratación sigue con una regla que subestimó la demanda todos los meses de los últimos tres años.
+
+# Objetivos
+
+## Objetivo general
+
+> Evaluar la capacidad predictiva a uno, dos y tres meses de un modelo SARIMA frente al naive estacional y al Holt–Winters multiplicativo en el pronóstico de los viajes mensuales completados en la plataforma de movilidad de Puerto Alondra, mediante validación de origen móvil con 27 orígenes comunes (julio de 2023 a septiembre de 2025), el MASE y la cobertura empírica de los intervalos bilaterales al 80 y al 95 % y del límite superior al 90 y al 97,5 %, con datos de enero de 2014 a diciembre de 2025.
+
+El objetivo se da por cumplido cuando existan, para los tres horizontes y los dos referentes, la comparación de MASE con la prueba de Diebold y Mariano y la cobertura empírica de ambos tipos de intervalo, juzgadas con los criterios del marco teórico.
+
+## Objetivos específicos
+
+**OE1.** **Determinar la transformación y los órdenes de integración regular y estacional** y la existencia de un componente estacional distinguible de la tendencia en la serie de viajes mensuales, con el parámetro $\lambda$ de Box–Cox estimado solo sobre el tramo de entrenamiento.
+
+**OE2.** **Seleccionar el modelo SARIMA** de la serie entre especificaciones candidatas estimadas por máxima verosimilitud, comparadas por AICc con los mismos órdenes de integración y la misma muestra efectiva, y depuradas con el diagnóstico de residuos y el tratamiento de atípicos.
+
+**OE3.** **Comparar la precisión fuera de muestra del SARIMA** frente al naive estacional y al Holt–Winters multiplicativo a uno, dos y tres meses, mediante validación de origen móvil con 27 orígenes comunes (julio de 2023 a septiembre de 2025), MASE y RMSE por horizonte, la prueba de Diebold y Mariano corregida por horizonte, y la sensibilidad del resultado a la ventana de entrenamiento y a la exclusión de atípicos.
+
+**OE4.** **Cuantificar la cobertura empírica de los intervalos de pronóstico** del SARIMA, gaussianos y por bootstrap de residuos, y de los dos referentes, al 80 y al 95 %, a uno, dos y tres meses, sobre los mismos orígenes. Además de la cobertura bilateral se mide la del límite superior, con niveles nominales de 90 y 97,5 %, como recomendó el profesor, porque la gerencia decide con ese límite.
+
+**OE5.** **Implementar el pronóstico** en una forma que la gerencia pueda usar sin asistencia de los autores: un repositorio versionado con entorno declarado, un informe parametrizado por fecha de corte y horizonte, y un producto de consulta que reestime el modelo y devuelva el pronóstico con intervalos y su lectura.
+
+## Trazabilidad de los objetivos
+
+| Objetivo | Producto | Ubicación |
+|----|------------------------|----------------|
+| OE1 | Figura de la serie y de su ACF/PACF; tabla de pruebas ADF, PP y KPSS con la decisión sobre $d$ y $D$; tabla de la prueba $F$ de efectos mensuales; decisión sobre la transformación | Sección OE1: @fig-variabilidad a @fig-efectos; @tbl-anual a @tbl-resumen-oe1 |
+| OE2 | Tabla de candidatos con AICc; tabla de coeficientes con incertidumbre; figura y tabla del diagnóstico de residuos; enunciado del protocolo de especificación | Secciones OE2 y Pronóstico: @tbl-candidatos a @tbl-comparacion-bandas; @fig-residuos y @fig-pronostico |
+| OE3 | Tabla de MASE y RMSE por horizonte y modelo; curva de error con su lectura; tabla de Diebold y Mariano; tabla de sensibilidad | Sección OE3: @tbl-metricas, @tbl-diebold-mariano y @tbl-sensibilidad; @fig-curva-error |
+| OE4 | Tabla de cobertura por modelo, horizonte, nivel y tipo de intervalo, con su regla de aceptación | Sección OE4: @tbl-cobertura-bilateral y @tbl-cobertura-superior |
+| OE5 | Repositorio con historial; informe renderizado con dos fechas de corte; aplicación de consulta con manual de uso | Sección Implementación (OE5): @fig-app y @tbl-trazabilidad |
+
+Con OE3 y OE4 cumplidos se tienen las dos métricas de la pregunta en los tres horizontes y frente a ambos referentes, de modo que el objetivo general queda cumplido. OE1 y OE2 construyen el modelo que se evalúa y OE5 pone el resultado en manos del usuario.
+
+# Revisión de la literatura
+
+## Estrategia de búsqueda y criterios
+
+La búsqueda se hizo en Scopus, Web of Science y Google Scholar, con rastreo de citas hacia adelante a partir de los artículos centrales. La cadena se armó en inglés con tres bloques unidos por conjunción y sinónimos unidos por disyunción: (`"passenger demand"` OR `ridership` OR `"traffic flow"` OR `"ride-hailing"` OR `"tourism demand"`) AND (`forecast*` OR `"time series"` OR `ARIMA` OR `SARIMA` OR `"exponential smoothing"`) AND (`monthly` OR `"short-term"`).
+
+Los criterios de inclusión fueron los siguientes:
+
+- Publicados desde el año 2000, en revistas arbitradas o como documentos de trabajo institucionales.
+- Pronostican la demanda o el flujo de un servicio de transporte, o la demanda de un dominio afín, con métodos de series de tiempo o contra ellos como referente.
+- Reportan al menos una métrica de error calculada fuera de muestra.
+
+Se excluyeron los trabajos puramente descriptivos, los que no reportan una métrica fuera de muestra y los que no son arbitrados ni institucionales. El año 2000 se fijó como límite para conservar a @williams2003, que es la referencia que fundamenta el tratamiento de series de transporte como procesos SARIMA.
+
+## Fuentes revisadas
+
+La @tbl-comparativa resume las fuentes. Cada fila recoge los resultados que reporta el artículo. Cuando una fuente no reporta una columna, la celda dice «no reporta».
+
+| Fuente | Datos | Método y referente | Horizonte | Métrica | Resultado |
+|-------|------------|------------|--------|-------|----------------|
+| @athanasopoulos2011 | 366 series mensuales de demanda turística, aportadas por organismos de turismo y por estudios previos, períodos y países variados. | ARIMA automático, ETS y Forecast Pro, entre otros métodos univariados y con variables explicativas. Referentes: naive y naive estacional. | 1 a 24 meses, con resultados por horizonte y agregados (1–12 y 1–24). | MAPE y MASE; cobertura empírica de los intervalos al 80 y al 95 %. | A 1 a 6 meses, ARIMA, ETS y Forecast Pro mejoran en más de 10 % al naive estacional en MAPE y MASE; ARIMA es el mejor por MASE y Forecast Pro por MAPE. Forecast Pro y ETS dan coberturas muy cercanas a las nominales en datos mensuales. Los modelos con variables explicativas no superan a los de series de tiempo puras. No reporta prueba de Diebold y Mariano. |
+| @milenkovic2018 | Pasajeros mensuales de los Ferrocarriles de Serbia, enero de 2004 a junio de 2014 (126 meses, en miles, en logaritmos): 114 para ajuste y 12 para verificación. | SARIMA$(0,1,0)(0,1,1)_{12}$ elegido por BIC normalizado entre cinco candidatos. Referente: suavizamiento exponencial estacional. | 1 a 12 meses, desde un único origen (julio de 2013). | RMSE, error medio y MAPE. | MAPE de 7,13 % del SARIMA frente a 7,30 % del suavizamiento exponencial en la tabla de pronósticos; el texto declara reducciones de 9,8 % en RMSE y de 9,7 % en MAPE, pero con esas cifras la reducción en MAPE es de 2,3 %. Los errores de mayo y junio de 2014 superan 20 % en ambos métodos. No reporta cobertura de los intervalos, escalador ni prueba de significancia. |
+| @williams2003 | Flujo vehicular agregado a 15 minutos en dos autopistas, con una parte de los datos reservada para evaluar. | SARIMA con diferencia estacional de un día (96 intervalos) o de una semana (672). Referentes: caminata aleatoria, promedio histórico y desviación del promedio histórico. | Un paso adelante (15 minutos). | MAPE, además de otras medidas de error absoluto. | El SARIMA obtiene MAPE de 8,74 % y 8,97 % en los dos conjuntos, frente a 12,53 % y 10,10 % de la caminata aleatoria; en el segundo conjunto el promedio histórico llega a 12,85 % y la desviación del promedio histórico a 9,54 %. Discute los intervalos de confianza a un paso, pero no se encontró una evaluación de su cobertura empírica. No reporta prueba de significancia. |
+| @ke2017 | Un millón de pedidos de DiDi Chuxing en Hangzhou, de noviembre de 2015 a noviembre de 2016, agregados por hora en una cuadrícula de $7 \times 7$ zonas; 70 % para entrenamiento y 30 % para prueba. | Red convolucional-LSTM con variables exógenas (FCL-Net) y Conv-LSTM. Referentes: promedio histórico, promedio móvil, ARIMA, red neuronal y LSTM. | Una hora adelante. | RMSE, $R^2$ y MAE, con datos reescalados al intervalo $[0,1]$. | RMSE de 0,0156 de la FCL-Net frente a 0,0345 de ARIMA y 0,0378 del promedio histórico; ARIMA es el mejor de los tres referentes de series de tiempo. Al incorporar variables exógenas el RMSE baja cerca de 50 % frente al Conv-LSTM con solo la demanda. No reporta cobertura de intervalos, MASE, horizontes mayores a una hora ni prueba de significancia. |
+| @molefi2026 | Pasajeros mensuales del tren Gautrain (Sudáfrica), de abril de 2017 a marzo de 2025 (96 meses), divididos por pruebas de quiebre estructural en tres regímenes: antes de la COVID-19 (36 meses), disrupción (27) y después (33). Datos confidenciales de la agencia operadora. | ARIMA, SARIMA y Holt-Winters aditivo, comparados entre sí y con Random Forest y Gradient Boosting; orden elegido por AIC en cada ventana. No incluye naive ni naive estacional como referente. | 3 meses, con origen móvil de ventana expansiva (24 meses iniciales, avance de 3 meses, 24 pliegues). | MAE, RMSE, MAPE y sMAPE; prueba de Diebold y Mariano con umbral de 1 %. | Menor RMSE por régimen: Random Forest antes de la COVID-19 (146.750), Gradient Boosting en la disrupción (187.301) y SARIMA después (53.931). En la muestra completa gana Gradient Boosting (125.779) y SARIMA es el peor (211.661). Con Diebold y Mariano no hay diferencias significativas antes ni durante la disrupción; después, ARIMA queda por debajo de SARIMA, Gradient Boosting y Random Forest. No reporta intervalos de pronóstico ni cobertura, MASE ni error por horizonte. |
+| @milenkovic2025 | Pasajeros mensuales de la red ferroviaria nacional de Serbia, de enero de 2004 a junio de 2024 (246 meses, en miles): 222 para entrenamiento (90 %) y 24 para prueba (julio de 2022 a junio de 2024). Fuente: oficina de estadística de Serbia. | SARIMA$(1,1,1)(1,1,1)_{12}$ elegido por AIC entre ocho candidatos; LSTM, SARIMA-LSTM y GA-LSTM (LSTM con hiperparámetros optimizados por algoritmo genético), cada uno en versión univariada y multivariada (indicadora de un servicio nuevo desde abril de 2022 y codificación seno-coseno del mes). Referente: el propio SARIMA; no incluye naive ni suavizamiento exponencial. | 1 a 24 meses desde un único origen (julio de 2022), con partición fija; no desglosa el error por horizonte. | MAE, RMSE y MAPE. | En la muestra de prueba, el GA-LSTM multivariado tiene el menor error (MAPE de 12,96 %, MAE de 83,12 y RMSE de 100,72, en miles). El SARIMA tiene el mayor MAE (209,7) y RMSE (227,92), y el LSTM univariado el mayor MAPE (50,71 %). Los modelos multivariados superan a sus versiones univariadas, pero el SARIMA no recibe la indicadora del servicio nuevo. No reporta intervalos de pronóstico ni cobertura, MASE, origen móvil ni prueba de significancia. |
+| @borucka2022 | Pasajeros mensuales del transporte ferroviario nacional de Polonia, de enero de 2014 a diciembre de 2019 (72 meses, en millones): 60 para entrenamiento (2014–2018) y 12 para prueba (2019). Fuente: Oficina de Transporte Ferroviario de Polonia. | ETS (el de menor AIC es el ANA; se conserva también el AAA, que incluye tendencia) y ARIMA$(1,0,0)(1,1,0)_{12}$ con deriva, elegido por AIC y BIC entre las especificaciones con coeficientes significativos. Referente: el ETS; no incluye naive ni naive estacional. | 12 meses desde un único origen (diciembre de 2018), con partición fija; no desglosa el error por horizonte. | ME, RMSE, MAE, MPE, MAPE y MASE. | Sobre la prueba, el ARIMA obtiene RMSE de 0,664, MAPE de 1,989 % y MASE de 0,392, frente a 1,140, 3,253 % y 0,870 del ETS(AAA). Los residuos del ARIMA no rechazan ausencia de autocorrelación (Ljung–Box, $p = 0{,}482$). No reporta intervalos de pronóstico ni cobertura, origen móvil ni prueba de significancia. |
+| @cyprich2013 | Pasajeros mensuales con tarifa completa del transporte de autobús suburbano en la región de Žilina (Eslovaquia), de enero de 2000 a diciembre de 2007 (96 meses, en logaritmos salvo para el Holt-Winters multiplicativo): ajuste con los 96 meses y verificación con 2008. Datos de un operador, publicados como números índice. | SARIMA$(0,1,0)(0,1,1)_{12}$ sin intercepto, elegido entre seis modelos manuales; referentes: Holt-Winters multiplicativo y aditivo, X-11-ARIMA, X-12-ARIMA y pronóstico semiautomático con muestra de reserva (SAS). No incluye naive ni naive estacional. | 1 a 12 meses, desde un único origen (diciembre de 2007), con error agregado en los 12 meses. | MAPE (MAPE$_{12}$), además de RMSE, MPE, AIC y SBIC en muestra. | El SARIMA obtiene MAPE$_{12}$ de 5,08 %, frente a 5,15 % de X-11-ARIMA, 5,43 % y 5,53 % de los semiautomáticos y 7,86 % de X-12-ARIMA; el Holt-Winters multiplicativo del ajuste manual llega a 6,64 %. Sus residuos no son normales (rechazan las cuatro pruebas) y los autores advierten que el intervalo al 95 % probablemente es más estrecho que el real. El modelo subestima el error de signo (MPE de $-0{,}14$ %). No reporta cobertura empírica de los intervalos, MASE, error por horizonte ni prueba de significancia. |
+
+: Tabla comparativa de las fuentes revisadas. {#tbl-comparativa tbl-colwidths="[11,17,18,11,10,33]"}
+
+## Lectura de la tabla
+
+Los métodos clásicos de series de tiempo (ARIMA, SARIMA y suavizamiento exponencial) son competitivos frente a referentes simples en la demanda de transporte y de dominios afines. En demanda turística mensual, ARIMA, ETS y Forecast Pro mejoran en más de 10 % al naive estacional en MAPE y MASE a uno a seis meses [@athanasopoulos2011], y en flujo vehicular a un paso de 15 minutos el SARIMA obtiene un MAPE de 8,74 % y 8,97 % frente a 12,53 % y 10,10 % de la caminata aleatoria [@williams2003]. Entre los propios métodos clásicos no aparece un ganador estable: ARIMA obtiene un MASE de 0,392 frente a 0,870 del ETS en el ferrocarril polaco [@borucka2022], pero en el autobús suburbano de Žilina el SARIMA logra un MAPE a 12 meses de 5,08 % frente a 5,15 % de X-11-ARIMA [@cyprich2013], y en el ferrocarril serbio 7,13 % frente a 7,30 % del suavizamiento exponencial estacional [@milenkovic2018], diferencias pequeñas obtenidas desde un único origen. Incluso en un estudio de aprendizaje profundo sobre una plataforma de viajes, ARIMA es el mejor de los referentes de series de tiempo (RMSE de 0,0345), aunque la red FCL-Net lo supera (0,0156) [@ke2017]. Sin embargo, la conclusión se matiza cuando se incluyen modelos de aprendizaje automático: en @ke2017 la red FCL-Net supera al ARIMA (RMSE de 0,0156 frente a 0,0345) en pedidos por hora, y en @molefi2026 el Gradient Boosting supera al SARIMA en la muestra completa (RMSE de 125.779 frente a 211.661), aunque las diferencias no son significativas antes ni durante la disrupción y dependen del régimen. Esos resultados no invalidan la comparación entre métodos clásicos y referentes simples que hace este trabajo, pero aconsejan no presentar al SARIMA como superior a cualquier alternativa.
+
+Para calibrar el MASE que cabe esperar frente al naive estacional en una serie mensual de demanda de transporte, la tabla ofrece tres referencias. El MASE se interpreta contra el naive estacional: un valor de 1 equivale al referente y un valor menor que 1 indica mejora. @borucka2022 reportan un MASE de 0,392 para el ARIMA frente a 0,870 del ETS en pasajeros ferroviarios mensuales; @athanasopoulos2011 encuentran mejoras superiores al 10 % sobre el naive estacional a uno a seis meses en demanda turística mensual; y varios de los estudios revisados reportan MAPE de 5 a 7 % a doce meses en pasajeros mensuales. Por tanto, para la serie de Puerto Alondra un SARIMA debería aspirar a un MASE inferior a 1 frente al naive estacional, y un valor cercano a 0,4–0,9 sería consistente con la literatura; un MASE igual o superior a 1 indicaría que no mejora al referente. Ese umbral es orientativo: la conclusión se contrasta con Diebold y Mariano y con la cobertura empírica.
+
+Las celdas que dicen «no reporta» muestran dónde está la evidencia faltante. De las ocho fuentes, solo @athanasopoulos2011 evalúa la cobertura empírica de los intervalos, y lo hace de forma bilateral al 80 y al 95 %; ninguna evalúa la cobertura de un límite superior por separado. @cyprich2013 advierten que, por la no normalidad de los residuos, su intervalo al 95 % probablemente es más estrecho que el real, pero no miden qué porcentaje de las observaciones cubre. Solo @molefi2026 contrasta la significancia de las diferencias de precisión con la prueba de Diebold y Mariano y, aun allí, las diferencias no son significativas antes ni durante la disrupción. Por eso la ventaja de 7,13 % frente a 7,30 % de MAPE en @milenkovic2018, obtenida desde un único origen, no permite saber si se distingue del ruido muestral. Solo @athanasopoulos2011 y @borucka2022 reportan una métrica escalada como el MASE, y solo @athanasopoulos2011 incluye el naive estacional como referente y desglosa el error por horizonte mensual. En cuanto a la validación, @molefi2026 es la única que usa origen móvil; @milenkovic2018, @milenkovic2025, @borucka2022 y @cyprich2013 evalúan desde un único origen, y @williams2003 y @ke2017 usan una partición fija de entrenamiento y prueba. Además, en @milenkovic2025 y @cyprich2013 el modelo se eligió mirando el error de prueba, de modo que el error informado puede ser optimista. Por último, la única fuente sobre una plataforma de viajes por aplicación [@ke2017] trabaja a una hora y con métricas de error absoluto. Ninguna fuente combina horizonte mensual, intervalos con cobertura verificada, límite superior y comparación significativa frente a un referente estacional, que es lo que este trabajo se propone hacer.
+
+## Brecha
+
+La literatura revisada coincide en que los métodos de series de tiempo clásicos, en particular ARIMA, SARIMA y suavizamiento exponencial, superan a los métodos ingenuos y a heurísticos simples en demanda de transporte y de servicios afines [@athanasopoulos2011; @williams2003]. Sin embargo, en las fuentes revisadas la confiabilidad de los intervalos de pronóstico casi no se ha verificado y nunca para un límite superior; las comparaciones rara vez se validan con varios orígenes, se contrastan con una prueba de significancia o se reportan por horizonte; y la única fuente sobre una plataforma de viajes por aplicación trabaja a una hora de horizonte y con métricas de error absoluto [@ke2017]. Este trabajo se ubica en ese vacío para la serie mensual de Puerto Alondra: evalúa, mediante validación de origen móvil con 27 orígenes comunes, la cobertura empírica de los intervalos bilaterales al 80 y al 95 % y del límite superior al 90 y al 97,5 %, contrasta las diferencias de precisión con la prueba de Diebold y Mariano corregida por horizonte, y reporta el MASE, con escalador calculado sobre el entrenamiento, a uno, dos y tres meses. No propone un método nuevo, sino que evalúa con rigor un modelo SARIMA frente al naive estacional y al Holt–Winters multiplicativo, y una respuesta negativa también sería útil para la gerencia, porque indicaría que un método más sencillo basta.
+
+# Marco teórico
+
+## Notación
+
+| Símbolo | Significado | Dónde se usa |
+|------|------------|-------|
+| $y_t$ | Viajes completados en el mes $t$, en miles | Toda la solución |
+| $t$ | Índice mensual; $t = 1$ es enero de 2014 | Toda la solución |
+| $T$ | Largo de la muestra completa: $T = 144$ (enero de 2014 a diciembre de 2025) | Validación |
+| $n$ | Largo del tramo de entrenamiento: $n = 115$ (enero de 2014 a julio de 2023) | OE1, OE2 |
+| $m$ | Período estacional: $m = 12$ | Toda la solución |
+| $\lambda$, $\lambda^*$ | Parámetro de Box–Cox y su estimador por perfil | Transformación de Box–Cox |
+| $z_t$ | Serie transformada, $z_t = g_\lambda(y_t)$ | Desde el paso 2 |
+| $G(\lambda)$ | Log-verosimilitud perfilada de $\lambda$ | Intervalo de confianza por perfil para $\lambda$ |
+| $\bar y_a$, $s_a$ | Media y desviación estándar del año calendario $a$ | Relación entre variabilidad y nivel |
+| $B$ | Operador de rezago: $B z_t = z_{t-1}$ | Operador de rezago y diferencias |
+| $\nabla$, $\nabla_m$ | Diferencias regular y estacional: $\nabla = 1 - B$, $\nabla_m = 1 - B^m$ | Operador de rezago y diferencias |
+| $d$, $D$ | Número de diferencias regulares y estacionales | Paso 3, SARIMA con tendencia determinística |
+| $p, q$; $P, Q$ | Órdenes AR y MA, no estacionales y estacionales | SARIMA con tendencia determinística |
+| $\phi(\cdot)$, $\theta(\cdot)$, $\Phi(\cdot)$, $\Theta(\cdot)$ | Polinomios AR y MA, no estacionales y estacionales | SARIMA con tendencia determinística |
+| $\beta_0$, $\beta_1$ | Intercepto y pendiente de la tendencia determinística | Tendencia determinística y raíz unitaria |
+| $\{x_t\}$ | Proceso estocástico: una variable aleatoria por cada mes $t$ | Proceso estocástico y serie de tiempo |
+| $x_t$ | Componente estocástico de $z_t$ una vez quitada la tendencia | Tendencia determinística y raíz unitaria |
+| $\varepsilon_t$, $\sigma^2$ | Innovaciones (ruido blanco) y su varianza | SARIMA con tendencia determinística |
+| $\gamma(k)$, $\rho(k)$ | Autocovarianza y autocorrelación en el rezago $k$ | Estacionariedad débil |
+| $\phi_{kk}$ | Autocorrelación parcial en el rezago $k$ | Autocorrelación parcial |
+| $\hat\rho(k)$, $\hat\phi_{kk}$ | Versiones muestrales de $\rho(k)$ y $\phi_{kk}$ | Paso 4 |
+| $M_{j,t}$, $\gamma_j$ | Indicador del mes $j$ y su efecto mensual | Prueba de efectos mensuales |
+| $k$ | Número de coeficientes del modelo que se ajusta | Prueba de efectos mensuales, AICc |
+| $o$ | Origen de pronóstico: último mes usado para estimar | Validación de origen móvil |
+| $\mathcal{O}$, $N$ | Conjunto de orígenes de la validación y su tamaño: $N = 27$ | Validación de origen móvil |
+| $h$, $H$ | Horizonte de pronóstico y horizonte máximo: $h \in \{1, 2, 3\}$, $H = 3$ | Validación de origen móvil |
+| $L$ | Largo de la ventana deslizante del análisis de sensibilidad: $L = 72$ | Validación de origen móvil |
+| $\hat y_{o+h \mid o}$ | Pronóstico de $y_{o+h}$ hecho con la información hasta $o$ | Predictor y varianza del error |
+| $e_{o,h}$ | Error de pronóstico: $e_{o,h} = y_{o+h} - \hat y_{o+h \mid o}$ | MASE y RMSE por horizonte |
+| $q_o$ | Escalador del MASE en el origen $o$ | MASE y RMSE por horizonte |
+| $\ell^{(c)}_{o,h}$, $u^{(c)}_{o,h}$ | Límites inferior y superior del intervalo al nivel $c$ | Intervalos en la escala original |
+| $c$ | Nivel nominal del intervalo: $c \in \{0{,}80;\ 0{,}95\}$ | Cobertura empírica |
+| $N_b$ | Número de trayectorias del bootstrap: $N_b = 1000$ | Intervalos por bootstrap de residuos |
+| $d_o$ | Diferencial de pérdida entre dos métodos en el origen $o$ | Prueba de Diebold y Mariano |
+
+: Notación usada en el trabajo. {#tbl-notacion tbl-colwidths="[24,48,28]"}
+
+## Objetos básicos
+
+**Proceso estocástico y serie de tiempo.** Un proceso estocástico $\{x_t\}$ es una familia de variables aleatorias, una por cada mes $t$. Una serie de tiempo, como los viajes observados $y_1, \dots, y_T$, se trata como una realización de un proceso de este tipo: los valores que de hecho ocurrieron entre todos los que el proceso pudo producir. Un modelo de series de tiempo especifica la distribución conjunta de esas variables, o al menos sus medias y covarianzas [@brockwell2016, cap. 1].
+
+**Estacionariedad débil.** Un proceso $\{x_t\}$ con $\mathbb{E}(x_t^2) < \infty$ es débilmente estacionario si $\mathbb{E}(x_t) = \mu$ no depende de $t$ y la autocovarianza $\gamma(k) = \operatorname{Cov}(x_{t+k}, x_t)$ depende solo del rezago $k$. Su función de autocorrelación es $\rho(k) = \gamma(k)/\gamma(0)$ [@brockwell2016, sec. 1.4].
+
+**Operador de rezago y diferencias.** El operador de rezago $B$ desplaza la serie un mes hacia atrás: $B x_t = x_{t-1}$, y en general $B^j x_t = x_{t-j}$. Con él se escriben la diferencia regular $\nabla x_t = (1 - B)x_t = x_t - x_{t-1}$ y la diferencia estacional $\nabla_m x_t = (1 - B^m)x_t = x_t - x_{t-m}$. $\nabla^d$ significa aplicar $\nabla$ $d$ veces [@brockwell2016, sec. 1.5; @hyndman2021, sec. 9.2].
+
+**Autocorrelación parcial.** $\phi_{kk}$ es la correlación entre $x_t$ y $x_{t-k}$ una vez descontada la parte de ambas que explica la regresión lineal sobre $x_{t-1}, \dots, x_{t-k+1}$ [@brockwell2016, sec. 3.2.3].
+
+**Proposición (Banda de la ACF muestral).** Si $\{x_t\}$ es ruido blanco independiente e idénticamente distribuido con varianza finita, para $n$ grande $\hat\rho(k)$ y $\hat\phi_{kk}$, $k \geq 1$, son aproximadamente $\mathcal{N}(0, 1/n)$. Bajo esa hipótesis, cerca del 95 % de los valores muestrales caen en la banda $\pm 1{,}96/\sqrt{n}$ [@brockwell2016, sec. 1.4.1 y 3.2.3].
+
+La banda es la que usa el paso 4. Con 36 rezagos se esperan unas dos salidas de la banda solo por azar, así que un rezago aislado fuera de ella no prueba estructura.
+
+## Transformación de la serie
+
+**Transformación de Box–Cox.** Para $y_t > 0$,
+$$
+z_t = g_\lambda(y_t) =
+\begin{cases}
+(y_t^{\lambda} - 1)/\lambda, & \lambda \neq 0, \\
+\log y_t, & \lambda = 0.
+\end{cases}
+$$
+$\lambda = 1$ equivale a no transformar y $\lambda = 0$ al logaritmo [@box1964; @hyndman2021, sec. 3.1].
+
+**Proposición (Relación entre variabilidad y nivel).** Si la desviación estándar de la serie es proporcional a una potencia de su nivel, $s_a \propto \bar y_a^{\,b}$, la transformación $g_\lambda$ con $\lambda = 1 - b$ estabiliza aproximadamente la varianza. En particular, $b = 1$ (variabilidad proporcional al nivel) conduce a $\lambda = 0$. El método de Guerrero elige $\lambda$ minimizando el coeficiente de variación de $s_a / \bar y_a^{\,1-\lambda}$ entre los años [@guerrero1993; @hyndman2021, sec. 3.1].
+
+Esta proposición conecta los pasos 1 y 2: la pendiente $b$ de la regresión de $\log s_a$ sobre $\log \bar y_a$ anticipa el $\lambda$ que estima el perfil.
+
+**Proposición (Intervalo de confianza por perfil para $\lambda$).** Supóngase que, para algún $\lambda$, $z_t = g_\lambda(y_t)$ sigue el modelo lineal $z = X\beta + u$ con $u \sim \mathcal{N}(0, \sigma^2 I)$. Con $\mathrm{RSS}(\lambda)$ la suma de cuadrados residual de esa regresión, la log-verosimilitud perfilada es
+$$
+G(\lambda) = -\frac{n}{2}\log\frac{\mathrm{RSS}(\lambda)}{n} + (\lambda - 1)\sum_{t=1}^{n}\log y_t,
+$$
+donde el último término es el jacobiano de la transformación. Si $\lambda^* = \arg\max G(\lambda)$, entonces $2[G(\lambda^*) - G(\lambda_0)]$ es asintóticamente $\chi^2_1$ bajo $H_0: \lambda = \lambda_0$, y $\{\lambda : G(\lambda) \geq G(\lambda^*) - \tfrac{1}{2}\chi^2_{1;\,0{,}95}\}$ es un intervalo de confianza aproximado al 95 % [@box1964].
+
+El supuesto de errores independientes no se cumple exactamente en una serie de tiempo; por eso el intervalo del paso 2 es aproximado.
+
+## Tendencia, raíces unitarias y estacionalidad
+
+**Tendencia determinística y raíz unitaria.** La serie transformada es **estacionaria en tendencia** si $z_t = \beta_0 + \beta_1 t + x_t$ con $\{x_t\}$ débilmente estacionario; la tendencia se modela con un término lineal y $d = 0$. Tiene una **raíz unitaria** si $\nabla z_t$ es estacionario pero $z_t$ no lo es alrededor de ninguna recta; entonces $d = 1$ [@hyndman2021, sec. 10.4; @brockwell2016, sec. 6.1].
+
+**Proposición (Pruebas ADF, PP y KPSS).** Las tres pruebas se aplican a cada versión de la serie que se considera en el paso 3.
+
+1. **ADF** [@said1984]. Se estima $\nabla z_t = \alpha_0 + \alpha_1 t + \pi z_{t-1} + \sum_{j=1}^{r} c_j \nabla z_{t-j} + a_t$ y se contrasta $H_0: \pi = 0$ (raíz unitaria) contra $H_1: \pi < 0$ con $\hat\pi / \widehat{\mathrm{ee}}(\hat\pi)$. Bajo $H_0$ el estadístico no sigue una $t$ sino la distribución de @dickey1979. Supone que $r$ crece con $n$ lo bastante para que $a_t$ sea ruido blanco; aquí $r = \lfloor (n-1)^{1/3} \rfloor$.
+2. **PP** [@phillips1988]. Misma hipótesis nula, en la regresión sin rezagos $\nabla z_{t-j}$; la autocorrelación y la heterocedasticidad de los errores se corrigen de forma no paramétrica en el estadístico $Z(\alpha)$.
+3. **KPSS** [@kwiatkowski1992]. Se escribe $z_t = \alpha_1 t + r_t + a_t$ con $r_t = r_{t-1} + v_t$, y se contrasta $H_0: \operatorname{Var}(v_t) = 0$, es decir, estacionariedad alrededor de una tendencia (o de un nivel, sin el término $\alpha_1 t$), contra la raíz unitaria.
+
+Las dos primeras tienen como nula la raíz unitaria y la tercera la estacionariedad, de modo que se complementan [@brockwell2016, sec. 6.3.1; @hyndman2021, sec. 9.1].
+
+**Proposición (Sobrediferenciación).** Si $\{x_t\}$ es estacionario e invertible, $\nabla x_t$ sigue siendo estacionario, pero su parte MA tiene una raíz unitaria: el polinomio MA de $\nabla x_t$ contiene el factor $1 - B$, y su estimador queda cerca del borde de la región de invertibilidad, con un coeficiente MA estimado cerca de $-1$ [@brockwell2016, sec. 6.3.2].
+
+Por esta razón la regla del paso 3 toma la menor diferenciación en que las tres pruebas coinciden, y no cualquier versión estacionaria.
+
+**Proposición (Pruebas de raíz unitaria estacional).** La prueba **OCSB** [@osborn1988] tiene como nula una raíz unitaria estacional, es decir, que la serie necesita $D = 1$. La prueba **Canova–Hansen** [@canova1995] invierte las hipótesis: su nula es una estacionalidad determinística y estable, y su alternativa una raíz unitaria en las frecuencias estacionales. Ambas complementan a ADF, PP y KPSS, que no están diseñadas para detectar raíces estacionales.
+
+**Proposición (Prueba de efectos mensuales).** Sea $M_{j,t}$ el indicador de que el mes $t$ es el mes $j$, y considérese
+$$
+z_t = \beta_0 + \beta_1 t + \sum_{j=1}^{11} \gamma_j M_{j,t} + u_t ,
+$$
+con los efectos medidos como desviaciones del mes promedio. Si $u_t \sim \mathcal{N}(0, \sigma^2)$ independientes, bajo $H_0: \gamma_1 = \dots = \gamma_{11} = 0$,
+$$
+F = \frac{(\mathrm{RSS}_0 - \mathrm{RSS}_1)/11}{\mathrm{RSS}_1/(n-k)} \sim F(11,\ n-k),
+$$
+donde $\mathrm{RSS}_0$ y $\mathrm{RSS}_1$ son las sumas de cuadrados residuales sin y con los efectos, y $k$ es el número de coeficientes del modelo con efectos. Si $u_t$ sigue un ARMA, la prueba se hace con la razón de verosimilitud $2(\ell_1 - \ell_0)$, asintóticamente $\chi^2_{11}$ bajo $H_0$ y condiciones de regularidad, donde $\ell_0$ y $\ell_1$ son las log-verosimilitudes maximizadas de los dos modelos con errores ARMA [@brockwell2016, sec. 6.6.2].
+
+## El modelo
+
+**SARIMA con tendencia determinística.** La serie transformada sigue el modelo
+$$
+z_t = \beta_0 + \beta_1 t + x_t, \qquad
+\phi(B)\,\Phi(B^m)\,\nabla^d \nabla_m^D\, x_t = \theta(B)\,\Theta(B^m)\,\varepsilon_t ,
+$$
+donde $\phi$, $\theta$, $\Phi$ y $\Theta$ son polinomios de grados $p$, $q$, $P$ y $Q$ con término independiente 1, y $\{\varepsilon_t\}$ es ruido blanco de varianza $\sigma^2$. Se escribe $\mathrm{SARIMA}(p, d, q)(P, D, Q)_m$. Con $d = D = 0$, $x_t$ es un ARMA estacionario y $\beta_1 t$ es la tendencia; con $d + D = 1$, el término lineal se convierte en una deriva [@brockwell2016, sec. 6.5 y 6.6; @hyndman2021, sec. 9.9 y 10.1].
+
+**Proposición (Causalidad e invertibilidad).** El ARMA que define $\nabla^d \nabla_m^D x_t$ es **causal**, es decir, se escribe como $\sum_{j \geq 0} \psi_j \varepsilon_{t-j}$ con $\sum |\psi_j| < \infty$, si y solo si todas las raíces de $\phi(z)\Phi(z^m)$ están fuera del círculo unitario [@brockwell2016, teorema 3.1.1]. Es **invertible**, es decir, $\varepsilon_t = \sum_{j \geq 0} \pi_j\, \nabla^d \nabla_m^D x_{t-j}$ con $\sum |\pi_j| < \infty$, si y solo si las raíces de $\theta(z)\Theta(z^m)$ están fuera del círculo unitario [@brockwell2016, sec. 3.1]. Ambas condiciones suponen que los dos polinomios no tienen raíces en común.
+
+La invertibilidad es la que se revisa en la selección del OE2: un candidato con una raíz MA de módulo cercano a 1 se descarta, por lo que dice la proposición sobre sobrediferenciación.
+
+## Estimación, selección y diagnóstico
+
+Los coeficientes $(\beta_0, \beta_1, \phi, \theta, \Phi, \Theta, \sigma^2)$ se estiman por máxima verosimilitud gaussiana exacta, que supone $\varepsilon_t \sim \mathcal{N}(0, \sigma^2)$ independientes y un modelo causal e invertible [@brockwell2016, sec. 5.2 y 6.6.2].
+
+**AICc.** Para un modelo con $k$ parámetros estimados, incluido $\sigma^2$, y log-verosimilitud maximizada $\ell$ sobre $n$ observaciones efectivas,
+$$
+\mathrm{AICc} = -2\ell + \frac{2kn}{n - k - 1}
+$$
+[@hurvich1989; @brockwell2016, sec. 5.5.2]. Solo es comparable entre modelos ajustados a la **misma variable** (misma $\lambda$, mismos $d$ y $D$) y sobre la **misma muestra efectiva** [@hyndman2021, sec. 9.6]. Por eso el OE2 compara por AICc únicamente candidatos que comparten esos tres elementos.
+
+**Proposición (Pruebas sobre los residuos).** Sean $\hat\varepsilon_t$ los residuos del modelo estimado y $\hat\rho_{\hat\varepsilon}(j)$ su autocorrelación muestral.
+
+1. **Ljung–Box** [@ljung1978]. Bajo $H_0$ de residuos incorrelados, $Q = n(n+2)\sum_{j=1}^{K} \hat\rho_{\hat\varepsilon}(j)^2/(n-j)$ es aproximadamente $\chi^2_{K - p - q - P - Q}$.
+2. **McLeod–Li** [@mcleod1983]. El mismo estadístico sobre $\hat\varepsilon_t^2$, aproximadamente $\chi^2_K$ bajo $H_0$ de varianza condicional constante.
+3. **Shapiro–Wilk** [@shapiro1965] y **Jarque–Bera** [@jarque1980]. $H_0$: los residuos son normales. Jarque–Bera usa la asimetría $S$ y la curtosis $C$ muestrales, $n[S^2/6 + (C-3)^2/24]$, aproximadamente $\chi^2_2$.
+
+Las pruebas de Ljung–Box y McLeod–Li se describen también en @brockwell2016 [sec. 1.6 y 5.3.3].
+
+## Pronóstico e intervalos
+
+**Proposición (Predictor y varianza del error).** Para el modelo SARIMA con tendencia determinística, con parámetros conocidos, el mejor predictor lineal de $z_{o+h}$ dada la información hasta $o$, $\hat z_{o+h \mid o}$, minimiza el error cuadrático medio, y su error tiene varianza
+$$
+v_h = \sigma^2 \sum_{j=0}^{h-1} \psi_j^2 ,
+$$
+donde los $\psi_j$ son los coeficientes de $\theta(z)\Theta(z^m) / [\phi(z)\Phi(z^m)(1-z)^d(1-z^m)^D]$ [@brockwell2016, sec. 3.3.1, 6.4 y 6.5.1].
+
+**Proposición (Intervalos en la escala original).** Si el error de $\hat z_{o+h \mid o}$ es $\mathcal{N}(0, v_h)$, el intervalo gaussiano al nivel $c$ para $z_{o+h}$ es $\hat z_{o+h \mid o} \pm z_{(1+c)/2}\sqrt{v_h}$. Como $g_\lambda$ es creciente, los cuantiles se transforman sin cambio de probabilidad, y $\ell^{(c)}_{o,h}$ y $u^{(c)}_{o,h}$ se obtienen aplicando $g_\lambda^{-1}$ a los extremos. $g_\lambda^{-1}(\hat z_{o+h \mid o})$ es la **mediana** del pronóstico, no su media; el pronóstico puntual que se evalúa es la media corregida por sesgo, que con $\lambda = 0$ es aproximadamente $\exp(\hat z_{o+h \mid o})\,(1 + v_h/2)$ [@hyndman2021, sec. 5.6].
+
+**Intervalos por bootstrap de residuos.** Se generan $N_b$ trayectorias futuras con el modelo estimado, reemplazando las innovaciones $\varepsilon_{o+1}, \dots, \varepsilon_{o+H}$ por extracciones con reposición de los residuos $\hat\varepsilon_t$. Los límites al nivel $c$ son los cuantiles $(1-c)/2$ y $(1+c)/2$ de las trayectorias simuladas, en la escala original. No suponen normalidad, pero sí que las innovaciones son independientes e idénticamente distribuidas [@hyndman2021, sec. 5.5].
+
+## Métodos de referencia
+
+**Naive estacional y Holt–Winters multiplicativo.** El **naive estacional** pronostica con el mismo mes del año anterior: $\hat y_{o+h \mid o} = y_{o+h-m}$ para $h \leq m$ [@hyndman2021, sec. 5.2]. Es también la práctica vigente de la gerencia.
+
+El **Holt–Winters multiplicativo**, ETS(M, A, M), descompone la serie en nivel $\ell_t$, pendiente $b_t$ y estacionalidad $s_t$, con errores relativos $\varepsilon_t$:
+$$
+\begin{aligned}
+y_t &= (\ell_{t-1} + b_{t-1})\, s_{t-m}\,(1 + \varepsilon_t), \\
+\ell_t &= (\ell_{t-1} + b_{t-1})(1 + a_\ell \varepsilon_t), \\
+b_t &= b_{t-1} + a_b (\ell_{t-1} + b_{t-1})\, \varepsilon_t, \\
+s_t &= s_{t-m}(1 + a_s \varepsilon_t),
+\end{aligned}
+$$
+donde $a_\ell$, $a_b$ y $a_s$ son parámetros de suavizamiento estimados por máxima verosimilitud [@hyndman2008, cap. 2; @hyndman2021, sec. 8.3 y 8.5].
+
+## Evaluación del pronóstico
+
+**Validación de origen móvil.** Para cada origen $o \in \mathcal{O} = \{n, n+1, \dots, T - H\}$, con $N = \#\mathcal{O} = T - H - n + 1 = 27$, cada método se estima con $y_1, \dots, y_o$ (ventana creciente) o con $y_{o-L+1}, \dots, y_o$ (ventana deslizante del análisis de sensibilidad), y se pronostica $\hat y_{o+h \mid o}$ para $h = 1, \dots, H$. Todo lo que el método estima, incluidos $\lambda$ y $q_o$, se calcula solo con los datos hasta $o$ [@tashman2000; @hyndman2021, sec. 5.10].
+
+**MASE y RMSE por horizonte.** Con $e_{o,h} = y_{o+h} - \hat y_{o+h \mid o}$ y el escalador
+$$
+q_o = \frac{1}{o - m}\sum_{t = m+1}^{o} \lvert y_t - y_{t-m} \rvert ,
+$$
+el error absoluto medio del naive estacional dentro del entrenamiento,
+$$
+\mathrm{MASE}_h = \frac{1}{N}\sum_{o \in \mathcal{O}} \frac{\lvert e_{o,h} \rvert}{q_o},
+\qquad
+\mathrm{RMSE}_h = \Big(\frac{1}{N}\sum_{o \in \mathcal{O}} e_{o,h}^2\Big)^{1/2}
+$$
+[@hyndman2006; @hyndman2021, sec. 5.8]. Un $\mathrm{MASE}_h < 1$ indica un error menor que el del naive estacional dentro del entrenamiento.
+
+**Cobertura empírica.** Para un intervalo al nivel $c$,
+$$
+C^{\text{bil}}_h(c) = \frac{1}{N}\sum_{o \in \mathcal{O}} \mathbf{1}\{\ell^{(c)}_{o,h} \leq y_{o+h} \leq u^{(c)}_{o,h}\},
+\qquad
+C^{\text{sup}}_h(c) = \frac{1}{N}\sum_{o \in \mathcal{O}} \mathbf{1}\{y_{o+h} \leq u^{(c)}_{o,h}\}.
+$$
+Sus valores nominales son $c$ y $(1+c)/2$: 0,80 y 0,95 en la cobertura bilateral, y 0,90 y 0,975 en la del límite superior.
+
+**Proposición (Banda de aceptación para la cobertura).** Si los indicadores de cobertura de los $N$ orígenes son independientes con probabilidad igual al nivel nominal $c_0$, la cobertura empírica tiene media $c_0$ y error estándar $\sqrt{c_0(1-c_0)/N}$. La cobertura se declara compatible con su nominal si $\lvert C - c_0 \rvert \leq 1{,}96\sqrt{c_0(1-c_0)/N}$, una banda aproximada al 95 %.
+
+Con $N = 27$ la banda es de $\pm 0{,}15$ al 80 % y de $\pm 0{,}08$ al 95 %, de modo que diferencias menores no son evidencia de mala calibración. Los pronósticos desde orígenes vecinos se solapan, de modo que la independencia es una aproximación y la banda real es algo más ancha.
+
+**Proposición (Prueba de Diebold y Mariano).** Para dos métodos con errores escalados $e^{(1)}_{o,h}/q_o$ y $e^{(2)}_{o,h}/q_o$, sea $d_o = \lvert e^{(1)}_{o,h} \rvert/q_o - \lvert e^{(2)}_{o,h} \rvert/q_o$, de modo que $\bar d = N^{-1}\sum_o d_o$ es la diferencia de los MASE. Si $\{d_o\}$ es débilmente estacionario y sus autocorrelaciones se anulan desde el rezago $h$, como ocurre con errores óptimos a $h$ pasos, bajo $H_0: \mathbb{E}(d_o) = 0$,
+$$
+S = \frac{\bar d}{\sqrt{\hat V/N}} \;\xrightarrow{d}\; \mathcal{N}(0,1),
+\qquad
+\hat V = \hat\gamma_d(0) + 2\sum_{j=1}^{h-1}\hat\gamma_d(j)
+$$
+[@diebold1995]. En muestras pequeñas se usa el estadístico corregido $S^* = S\,\big[(N + 1 - 2h + h(h-1)/N)/N\big]^{1/2}$, comparado con una $t_{N-1}$ [@harvey1997]. La alternativa $H_1: \mathbb{E}(d_o) < 0$ es que el método 1 (el SARIMA) tiene menor pérdida.
+
+La prueba no exige que los modelos sean correctos, pero sí que no estén anidados; el SARIMA no anida al naive estacional ni al Holt–Winters. Con $N = 27$ su potencia es baja: no rechazar $H_0$ no prueba que los métodos sean iguales.
+
 # OE1. Identificación del modelo
 
 Todas las decisiones del OE1 y del OE2 usan **solo el tramo de entrenamiento**
@@ -564,7 +870,7 @@ coef_tab |>
   kable(align = "lccccc")
 ```
 
-El modelo captura el crecimiento de la empresa de movilidad, dado que $\beta_1 = 0{,}0121$, lo que equivale a un crecimiento de $\exp(0{,}0121) - 1 \approx 1{,}2\,\%$ por mes (cerca de 15,6 % por año). Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, $\beta_0 = 4{,}3754$, es el nivel de partida de la recta: $\exp(4{,}375) \approx 79$ mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, $\Theta_1 = -0{,}172$, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que $|\Theta_1| < 1$ y su raíz MA tiene módulo 1,158. Como $\Theta_1$ no es significativo, el modelo elegido es en la práctica una tendencia determinística en logaritmo más ruido: el pronóstico depende casi por completo de la recta estimada.
+El modelo captura el crecimiento de la empresa de movilidad, dado que $\beta_1 = 0{,}0121$, lo que equivale a un crecimiento de $\exp(0{,}0121) - 1 \approx 0{,}012$, es decir, cerca de 1,2 % por mes (cerca de 15,6 % por año).. Dado que el IC es muy pequeño, la tendencia está estimada con precisión. El intercepto, $\beta_0 = 4{,}3754$, es el nivel de partida de la recta: $\exp(4{,}375) \approx 79$ mil viajes, cercano al punto de partida observado en enero de 2014, de 83 mil viajes. Para el parámetro MA estacional, $\Theta_1 = -0{,}172$, no es significativo al 5 % (p = 0,086), y su IC del 95 % incluye el 0. El signo negativo indica que, cuando un mes queda por encima de la tendencia, el mismo mes del año siguiente tiende a quedar por debajo. El modelo es invertible, ya que $|\Theta_1| < 1$ y su raíz MA tiene módulo 1,158. Como $\Theta_1$ no es significativo, el modelo elegido es en la práctica una tendencia determinística en logaritmo más ruido: el pronóstico depende casi por completo de la recta estimada.
 
 
 ## Diagnóstico de residuos
@@ -924,7 +1230,7 @@ n_rechaza  <- sum(dm$p_valor < 0.05, na.rm = TRUE)          # de 6 comparaciones
 
 ```{r}
 #| label: tbl-diebold-mariano
-#| tbl-cap: !expr 'paste0("Prueba de Diebold y Mariano del SARIMA frente a cada referente, por horizonte, sobre los ", N_or, " orígenes comunes. La pérdida es el error absoluto escalado, de modo que la diferencia media es el MASE del SARIMA menos el del referente (negativa: el SARIMA se equivoca menos). $H_0$: igual precisión; $H_1$: el SARIMA es más preciso (unilateral). Estadístico corregido por horizonte y por muestra pequeña (Harvey, Leybourne y Newbold, 1997).")'
+#| tbl-cap: !expr 'paste0("Prueba de Diebold y Mariano del SARIMA frente a cada referente, por horizonte, sobre los ", N_or, " orígenes comunes. La pérdida es el error absoluto escalado, de modo que la diferencia media es el MASE del SARIMA menos el del referente (negativa: el SARIMA se equivoca menos). $H_0$: igual precisión; $H_1$: el SARIMA es más preciso (unilateral). Estadístico corregido por horizonte y por muestra pequeña [@harvey1997].")'
 dm |>
   arrange(referente, h) |>
   transmute(
@@ -1092,13 +1398,12 @@ Las tablas, las figuras y los números que aparecen en el texto (número de orí
 
 ## Respuesta a la pregunta
 
-La pregunta de investigación fue en qué medida un modelo SARIMA mejora el pronóstico de los viajes mensuales completados en la plataforma de movilidad de Puerto Alondra a uno, dos y tres meses, medido con el MASE y con la cobertura empírica de los intervalos al 80 y al 95 %, frente al naive estacional y al Holt–Winters multiplicativo. 
+La pregunta de investigación fue en qué medida un modelo SARIMA mejora el pronóstico de los viajes mensuales completados en la plataforma de movilidad de Puerto Alondra a uno, dos y tres meses, medido con el MASE y con la cobertura empírica de los intervalos al 80 y al 95 %, frente al naive estacional y al Holt–Winters multiplicativo. La respuesta es que el SARIMA mejora claramente a la práctica actual, el naive estacional, con cerca de 74 % menos error y un error esperable de 16,8 a 17,6 mil viajes a uno, dos y tres meses, pero no se distingue de Holt–Winters; y su límite superior, que es la cifra con la que decide la gerencia, cubre lo que promete. La respuesta tiene dos partes:
 
-La respuesta tiene dos partes:
+Frente al naive estacional, que es la práctica actual de la gerencia, el SARIMA mejora el pronóstico de forma clara: su MASE es 0,47, 0,47 y 0,49 a uno, dos y tres meses, frente a 1,75, 1,82 y 1,91 del naive, es decir, cerca de 74 % menos error, y la prueba de Diebold y Mariano rechaza la igualdad de precisión en los tres horizontes ($p \le 0{,}01$). Frente a Holt–Winters multiplicativo, en cambio, el SARIMA no mejora de forma demostrable: su MASE es entre 15 y 21 % menor, pero la diferencia no se distingue del ruido muestral ($p$ entre 0,07 y 0,13) y se invierte en el segundo subperiodo de orígenes. En miles de viajes, el error esperable del SARIMA es de 16,8, 16,8 y 17,6 mil viajes (RMSE) a uno, dos y tres meses, alrededor del 4 % del nivel actual de la serie.
 
-Frente al naive estacional, que es la práctica actual de la gerencia, el SARIMA mejora el pronóstico de forma clara: su MASE es 0,47, 0,47 y 0,49 a uno, dos y tres meses, frente a 1,75, 1,82 y 1,91 del naive, es decir, cerca de 74 % menos error, y la prueba de Diebold y Mariano rechaza la igualdad de precisión en los tres horizontes ($p \le 0{,}01$). Frente a Holt–Winters multiplicativo, en cambio, el SARIMA no mejora de forma demostrable: su MASE es entre 16 y 21 % menor, pero la diferencia no se distingue del ruido muestral ($p$ entre 0,07 y 0,13) y se invierte en el segundo subperiodo de orígenes. En miles de viajes, el error esperable del SARIMA es de 16,8, 16,8 y 17,6 mil viajes (RMSE) a uno, dos y tres meses, alrededor del 4 % del nivel actual de la serie.
+En cuanto a la cobertura, los intervalos bilaterales del SARIMA cubren menos de lo prometido: al 95 % cubren 0,85, por debajo de la banda de aceptación. Sin embargo, el límite superior, que es la cifra con la que la gerencia decide cuántos conductores ingresan a la capacitación, es compatible con su nivel nominal en los tres horizontes (0,81 a 0,85 frente a 0,90 en el límite del intervalo al 80 %), mientras que el de Holt–Winters queda fuera de la banda a tres meses.
 
-En cuanto a la cobertura, los intervalos bilaterales del SARIMA cubren menos de lo prometido: al 95 % cubren 0,85, por debajo de la banda de aceptación. Sin embargo, el límite superior, que es la cifra con la que la gerencia decide cuántos conductores ingresan a la capacitación, es compatible con su nivel nominal en los tres horizontes (0,81 a 0,85 frente a 0,90 en el límite del intervalo al 80 %), mientras que el de Holt–Winters queda fuera de la banda a tres meses. 
 Para la decisión de la gerencia esto significa que puede reemplazar el naive estacional por el SARIMA y fijar el ingreso de conductores con el límite superior del intervalo al 80 %, sabiendo que la demanda lo superará en cerca de uno a dos de cada diez meses y que, cuando el modelo falla, tiende a sobreestimar, que es el error menos costoso. El pronóstico para enero de 2026 es de 458,5 mil viajes, con un intervalo al 95 % de 425,6 a 493,3 mil.
 
 ## Cumplimiento de los objetivos
@@ -1112,6 +1417,16 @@ Con el OE2 se seleccionó, entre los candidatos comparados por AICc con la misma
 Con el OE3 se comparó la precisión fuera de muestra en 27 orígenes comunes: el SARIMA supera con claridad al naive estacional y tiene menor error que Holt–Winters, aunque esta última diferencia no es significativa y no resiste el análisis de sensibilidad por subperiodos. Con el OE4 se cuantificó la cobertura empírica: los intervalos bilaterales del SARIMA quedan por debajo de lo prometido, pero su límite superior, que es el que usa la gerencia, es compatible con su nivel nominal en los tres horizontes. 
 
 Con el OE5 se implementó el pronóstico en tres capas: un repositorio versionado con entorno declarado en `renv.lock`, un informe parametrizado que se renderizó con dos fechas de corte distintas (diciembre de 2025 y diciembre de 2024) y una aplicación Shiny, documentada, que reestima el modelo y entrega el pronóstico con sus intervalos y su lectura para la gerencia.
+
+## Límites
+
+**Límites que vienen de los datos.** El periodo de prueba tiene solo 27 orígenes (julio de 2023 a septiembre de 2025), de modo que las coberturas tienen un error de muestreo apreciable (un mes equivale a 0,037) y los subperiodos del análisis de sensibilidad tienen apenas 13 y 14 orígenes. Además, la serie es solo la demanda de viajes: no incluye variables que podrían explicar sus cambios, como el número de conductores activos, las tarifas o eventos de la ciudad, y el último año muestra un cambio en el ritmo de crecimiento que los datos disponibles todavía no permiten confirmar.
+
+**Límites que vienen del método.** El SARIMA elegido supone una tendencia determinística fija, es decir, un crecimiento porcentual constante que no se adapta cuando cambia el ritmo de la serie; por eso Holt–Winters, que actualiza su nivel y su pendiente mes a mes, gana en el segundo subperiodo. Los intervalos no incorporan la incertidumbre de los parámetros, lo que explica que los bilaterales cubran 0,85 cuando prometen 0,95. La prueba de Diebold y Mariano tiene poca potencia con 27 orígenes, de modo que no rechazar frente a Holt–Winters no prueba que los dos métodos sean igual de precisos. Por último, el modelo solo se validó hasta tres meses, que es el horizonte de la decisión.
+
+## Trabajo futuro
+
+El siguiente paso sería comparar, con el mismo protocolo de origen móvil, el SARIMA con tendencia fija frente a una versión cuya tendencia se actualice, por ejemplo un ARIMA con una diferencia regular y deriva, porque esa es la razón por la que Holt–Winters ganó en el último año. Para que la comparación tenga potencia haría falta acumular más orígenes, es decir, repetir la validación cuando se tengan los datos de 2026, lo cual el informe parametrizado ya permite con una sola instrucción.
 
 # Declaración de uso de inteligencia artificial
 
