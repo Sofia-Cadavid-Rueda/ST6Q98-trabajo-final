@@ -1428,6 +1428,18 @@ Con el OE5 se implementó el pronóstico en tres capas: un repositorio versionad
 
 El siguiente paso sería comparar, con el mismo protocolo de origen móvil, el SARIMA con tendencia fija frente a una versión cuya tendencia se actualice, por ejemplo un ARIMA con una diferencia regular y deriva, porque esa es la razón por la que Holt–Winters ganó en el último año. Para que la comparación tenga potencia haría falta acumular más orígenes, es decir, repetir la validación cuando se tengan los datos de 2026, lo cual el informe parametrizado ya permite con una sola instrucción.
 
+# Declaración de contribuciones
+
+| Integrante | Contribución |
+|---|---|
+| Mariana Castaño Celis | Marco teórico y solución hasta el diagnóstico (hito H4), junto con Sarah. Identificación del modelo (OE1): funciones de `R/05-identificacion.R` y lecturas de los pasos 1 a 5. Informe parametrizado (capa 2): parámetros `fecha_corte` y `horizonte` y render con dos fechas de corte. |
+| Sarah Catalina Criollo García | Marco teórico y solución hasta el diagnóstico (hito H4), junto con Mariana. Aplicación Shiny (capa 3): `app/app.R`, manual de uso (`app/README.md`) y capturas de la aplicación. |
+| Sofía Cadavid Rueda | Repositorio y reproducibilidad (capa 1): estructura de carpetas, entorno con `renv`, script `ejecutar-todo.R`, README y verificación en una copia limpia. Selección, estimación y diagnóstico del SARIMA (OE2) y validación (OE3 y OE4), con sus lecturas. Integración del informe, referencias y conclusiones. |
+
+: Contribución de cada integrante. {#tbl-contribuciones}
+
+El planteamiento del problema, los objetivos y la revisión de literatura (hitos H1 a H3) se construyeron entre las tres integrantes, que además revisaron el documento completo y participan en la sustentación.
+
 # Declaración de uso de inteligencia artificial
 
 | Herramienta | Tarea | Alcance |

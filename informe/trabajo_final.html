@@ -2437,6 +2437,7 @@ window.Quarto = {
   <li><a href="#límites" id="toc-límites" class="nav-link" data-scroll-target="#límites">Límites</a></li>
   <li><a href="#trabajo-futuro" id="toc-trabajo-futuro" class="nav-link" data-scroll-target="#trabajo-futuro">Trabajo futuro</a></li>
   </ul></li>
+  <li><a href="#declaración-de-contribuciones" id="toc-declaración-de-contribuciones" class="nav-link" data-scroll-target="#declaración-de-contribuciones">Declaración de contribuciones</a></li>
   <li><a href="#declaración-de-uso-de-inteligencia-artificial" id="toc-declaración-de-uso-de-inteligencia-artificial" class="nav-link" data-scroll-target="#declaración-de-uso-de-inteligencia-artificial">Declaración de uso de inteligencia artificial</a></li>
   <li><a href="#referencias" id="toc-referencias" class="nav-link" data-scroll-target="#referencias">Referencias</a></li>
   </ul>
@@ -4816,12 +4817,51 @@ Tabla 20: Trazabilidad de los objetivos específicos.
 <p>El siguiente paso sería comparar, con el mismo protocolo de origen móvil, el SARIMA con tendencia fija frente a una versión cuya tendencia se actualice, por ejemplo un ARIMA con una diferencia regular y deriva, porque esa es la razón por la que Holt–Winters ganó en el último año. Para que la comparación tenga potencia haría falta acumular más orígenes, es decir, repetir la validación cuando se tengan los datos de 2026, lo cual el informe parametrizado ya permite con una sola instrucción.</p>
 </section>
 </section>
+<section id="declaración-de-contribuciones" class="level1">
+<h1>Declaración de contribuciones</h1>
+<div id="tbl-contribuciones" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-contribuciones-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla 21: Contribución de cada integrante.
+</figcaption>
+<div aria-describedby="tbl-contribuciones-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Integrante</th>
+<th>Contribución</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mariana Castaño Celis</td>
+<td>Marco teórico y solución hasta el diagnóstico (hito H4), junto con Sarah. Identificación del modelo (OE1): funciones de <code>R/05-identificacion.R</code> y lecturas de los pasos 1 a 5. Informe parametrizado (capa 2): parámetros <code>fecha_corte</code> y <code>horizonte</code> y render con dos fechas de corte.</td>
+</tr>
+<tr class="even">
+<td>Sarah Catalina Criollo García</td>
+<td>Marco teórico y solución hasta el diagnóstico (hito H4), junto con Mariana. Aplicación Shiny (capa 3): <code>app/app.R</code>, manual de uso (<code>app/README.md</code>) y capturas de la aplicación.</td>
+</tr>
+<tr class="odd">
+<td>Sofía Cadavid Rueda</td>
+<td>Repositorio y reproducibilidad (capa 1): estructura de carpetas, entorno con <code>renv</code>, script <code>ejecutar-todo.R</code>, README y verificación en una copia limpia. Selección, estimación y diagnóstico del SARIMA (OE2) y validación (OE3 y OE4), con sus lecturas. Integración del informe, referencias y conclusiones.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>El planteamiento del problema, los objetivos y la revisión de literatura (hitos H1 a H3) se construyeron entre las tres integrantes, que además revisaron el documento completo y participan en la sustentación.</p>
+</section>
 <section id="declaración-de-uso-de-inteligencia-artificial" class="level1">
 <h1>Declaración de uso de inteligencia artificial</h1>
 <div id="tbl-declaracion-ia" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-declaracion-ia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Tabla 21: Uso de herramientas de inteligencia artificial en el trabajo.
+Tabla 22: Uso de herramientas de inteligencia artificial en el trabajo.
 </figcaption>
 <div aria-describedby="tbl-declaracion-ia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
